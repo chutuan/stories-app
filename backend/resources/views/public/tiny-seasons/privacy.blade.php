@@ -16,7 +16,7 @@
   </p>
 
   <h1>Tiny Seasons Privacy Policy</h1>
-  <p class="updated">Last updated: 18 November 2026</p>
+  <p class="updated">Last updated: 30 November 2026</p>
 
   <p>This policy explains what the <strong>Tiny Seasons</strong> puzzle game for iPhone and iPad
     does with data. Tiny Seasons is made by Tuan Chu Duc, who also publishes {{ config('app.site_name') }}.
@@ -33,12 +33,15 @@
   <ul>
     <li>which levels you have solved and the stars you earned</li>
     <li>how many hints you have left</li>
+    <li>your star wallet, the outfits you have bought for your sprout and the one it is wearing</li>
+    <li>the transaction IDs of packs you bought, so that each pack is added only once</li>
     <li>your sound and music settings</li>
   </ul>
   <p>Uninstalling the game deletes all of it. It is not backed up to us and cannot be restored.</p>
 
   <h2>Advertising</h2>
-  <p>When you run out of hints you can choose to watch a short video ad to get two more. These ads
+  <p>When you run out of hints you can choose to watch a short video ad to get two more, or five
+    stars in the outfit shop. These ads
     are served by Google AdMob. Google's Mobile Ads SDK runs inside the game and sends data directly
     to Google so that Google can serve and measure ads, prevent fraud and analyse how its SDK
     performs. According to Google, that data is:</p>
@@ -66,10 +69,19 @@
     appears the first time you open the game, as the law requires. Deleting and reinstalling the
     game shows it again, so you can change your choice.</p>
 
+  <h2>In-app purchases</h2>
+  <p>The game offers optional packs of hints and stars. They are sold by Apple through the App
+    Store: Apple handles the payment, and we never see your payment details or your Apple Account.
+    The game keeps only each purchase's transaction ID on your device, so that a pack is never added
+    twice. Every level can be solved without buying anything.</p>
+
   <h2>What the game does not use</h2>
   <p>Apart from the Google Mobile Ads SDK described above, Tiny Seasons contains no analytics,
     crash-reporting, social, login or other third-party SDK, and it does not use the camera,
-    microphone, photos, contacts or location services.</p>
+    microphone, contacts or location services. It never reads your photos.</p>
+  <p>After a level, or from your four-season garden, you can share a postcard through the iOS share
+    sheet. The picture is made on your device and goes only where you choose to send it. If you pick
+    “Save Image”, iOS asks your permission first so the game can add that picture to your photos.</p>
 
   <h2>Who else receives data</h2>
   <p>Only Google, for advertising as described above, under the
