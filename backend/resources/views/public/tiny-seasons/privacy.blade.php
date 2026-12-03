@@ -28,16 +28,27 @@
     address or phone number. We run no server for the game, we do not build a profile of you and
     we do not sell data to anyone.</p>
 
-  <h2>What stays on your device</h2>
-  <p>The game stores the following only on your phone or tablet. It is never sent to us:</p>
+  <h2>What stays on your device and in your iCloud</h2>
+  <p>The game stores the following on your phone or tablet. It is never sent to us:</p>
   <ul>
-    <li>which levels you have solved and the stars you earned</li>
+    <li>which levels and daily puzzles you have solved and the stars you earned</li>
     <li>how many hints you have left</li>
-    <li>your star wallet, the outfits you have bought for your sprout and the one it is wearing</li>
+    <li>your star wallet, the outfits you have bought for your sprout and the one it is wearing,
+      your garden and the stickers in your album</li>
     <li>the transaction IDs of packs you bought, so that each pack is added only once</li>
-    <li>your sound and music settings</li>
+    <li>a random ID for this installation, so that your devices can tell their hints and stars
+      apart</li>
+    <li>your sound, music and daily reminder settings (these stay on the device)</li>
+    <li>if you add the game's home screen widget: how many daily puzzles you have solved, which of
+      the last seven days you solved and the season you are playing, kept on the device for the widget only</li>
   </ul>
-  <p>Uninstalling the game deletes all of it. It is not backed up to us and cannot be restored.</p>
+  <p>If you are signed in to iCloud and iCloud is on for Tiny Seasons, the game also keeps a copy
+    of that progress in your own iCloud storage (Apple's iCloud key-value storage), so that it
+    follows you to your other iPhones and iPads and comes back after you reinstall the game. That
+    copy is stored by Apple in your iCloud account under Apple's privacy policy; we have no access
+    to it and never see it. You can turn it off in the Settings app (your name, then iCloud), and
+    you can remove it by deleting the game's data from your iCloud storage there. Without iCloud,
+    uninstalling the game deletes all of it and it cannot be restored.</p>
 
   <h2>Advertising</h2>
   <p>When you run out of hints you can choose to watch a short video ad to get two more, or five
@@ -75,9 +86,24 @@
     The game keeps only each purchase's transaction ID on your device, so that a pack is never added
     twice. Every level can be solved without buying anything.</p>
 
+  <h2>Game Center</h2>
+  <p>If you are signed in to Game Center on your iPhone or iPad, the game reports each sticker you
+    earn in its album to Apple's Game Center as an achievement, so that you and your Game Center
+    friends can see it. It also reports two scores to the game's Game Center leaderboards: how many
+    daily puzzles you have solved and how many stars you have collected on the map. Other Game
+    Center players can see these scores with your Game Center nickname. Game Center is run by Apple
+    under Apple's privacy policy. The game does not store your Game Center name or ID, and we never
+    receive them. You can sign out of Game Center in the Settings app (Game Center).</p>
+
+  <h2>Daily puzzle reminders</h2>
+  <p>Once the daily puzzle is open, the game can remind you at 7 pm when that day's puzzle is still
+    waiting. iOS asks your permission first. The reminders are scheduled on your device only; nothing
+    about them is sent to us or to anyone else. Turn them off with the bell in the game's settings
+    or in the Settings app (Notifications).</p>
+
   <h2>What the game does not use</h2>
-  <p>Apart from the Google Mobile Ads SDK described above, Tiny Seasons contains no analytics,
-    crash-reporting, social, login or other third-party SDK, and it does not use the camera,
+  <p>Apart from the Google Mobile Ads SDK described above and Apple's own Game Center, Tiny Seasons
+    contains no analytics, crash-reporting, social, login or other third-party SDK, and it does not use the camera,
     microphone, contacts or location services. It never reads your photos.</p>
   <p>After a level, or from your four-season garden, you can share a postcard through the iOS share
     sheet. The picture is made on your device and goes only where you choose to send it. If you pick
@@ -86,7 +112,9 @@
   <h2>Who else receives data</h2>
   <p>Only Google, for advertising as described above, under the
     <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>.
-    We share data with no one else and never sell it.</p>
+    If you use iCloud, Apple keeps the copy of your progress in your own iCloud account; we cannot
+    read it. If you use Game Center, Apple receives the achievements you earn and your two
+    leaderboard scores. We share data with no one else and never sell it.</p>
 
   <h2>Children</h2>
   <p>Tiny Seasons is a puzzle game suitable for all ages, but it is not designed for or directed
@@ -95,8 +123,9 @@
 
   <h2>Your choices</h2>
   <ul>
-    <li>Delete everything the game stores by uninstalling it; that also stops all ad data
-      collection.</li>
+    <li>Delete everything the game stores by uninstalling it (and, if you use iCloud, by deleting
+      the game's data from your iCloud storage in the Settings app); uninstalling also stops all ad
+      data collection.</li>
     <li>On iOS the game never asks for tracking permission, so your advertising identifier is never
       available to it.</li>
     <li>Ask us a question, or ask us to delete data, at
