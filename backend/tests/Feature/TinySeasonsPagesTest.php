@@ -29,16 +29,27 @@ class TinySeasonsPagesTest extends TestCase
 
     public function test_khong_quang_cao_khong_ga_khong_moi_tai_app_stories(): void
     {
-        config(['app.admob_publisher_id' => 'pub-123', 'app.ga_measurement_id' => 'G-TEST']);
+        config(['app.admob_publisher_id' => 'pub-123', 'app.ga_measurement_id' => 'G-TEST', 'app.ios_app_id' => '999']);
 
         foreach (['/tiny-seasons', '/tiny-seasons/privacy'] as $url) {
             $html = $this->get($url)->assertOk()->getContent();
             $this->assertStringNotContainsString('adsbygoogle', $html);
             $this->assertStringNotContainsString('googletagmanager', $html);
-            $this->assertStringNotContainsString('apple-itunes-app', $html);
+            $this->assertStringNotContainsString('app-id=999', $html);
             $this->assertStringNotContainsString('app-qr.svg', $html);
             $this->assertStringNotContainsString('id="app-prompt"', $html);
         }
+        $this->assertStringNotContainsString('apple-itunes-app', $this->get('/tiny-seasons/privacy')->getContent());
+    }
+
+    /** Trang hỗ trợ mời tải chính Tiny Seasons: thanh Safari, nút App Store, ảnh chia sẻ của game. */
+    public function test_trang_ho_tro_moi_tai_tiny_seasons(): void
+    {
+        $html = $this->get('/tiny-seasons')->assertOk()->getContent();
+        $this->assertStringContainsString('<meta name="apple-itunes-app" content="app-id=6836199833">', $html);
+        $this->assertStringContainsString('https://apps.apple.com/app/id6836199833', $html);
+        $this->assertStringContainsString('images/tiny-seasons/og.jpg', $html);
+        $this->assertFileExists(public_path('images/tiny-seasons/og.jpg'));
     }
 
     public function test_duoc_cache_o_bien(): void
