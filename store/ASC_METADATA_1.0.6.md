@@ -1,7 +1,41 @@
 # Metadata cho phiên bản 1.0.6 (build 14)
 
-**Đã nộp duyệt 11/11/2026 ~16:05 (giờ máy)** → "Waiting for Review"; tự phát hành ngay khi duyệt, giữ rating cũ (y như
-1.0.5). 4 ô đã kiểm lại sau khi tải lại trang. Notes 3.986/4.000 ký tự. Văn bản dưới đây là bản ĐÃ DÁN.
+## ⚠️ Bị từ chối 12/11 — Guideline 1.1 (marketing), nộp lại 17/11/2026 ~09:22 (giờ máy)
+
+Apple (12/11, iPad Air 11" M3): "The app's marketing includes terms or images that reference objectionable content…
+metadata field(s): description" + cảnh báo **Extended Review** (nộp lại mà không sửa → duyệt lâu hơn, có thể bị
+loại khỏi Developer Program). Mô tả gần y bản 1.0.5 đã duyệt — reviewer lần này khắt khe hơn với chữ "revenge"/"betrayed".
+
+Tuấn chọn "Sửa chữ + chụp lại ảnh". Đã làm (binary giữ nguyên build 14):
+- **Description**: câu mở đầu đổi thành `Short serialised stories you can finish in one sitting: ordinary people who are
+  underestimated or overlooked, and what happens when the truth finally comes out.`; dòng thể loại thành
+  `• Original serials across Family Drama, Secret Identity, Second Chance, CEO, Romance, Suspense and Mystery`.
+- **Promotional text**: `Short serialised stories you can finish in one sitting: family drama, secret identities, second
+  chances and romance. Start free with 90 coins, no account needed.`
+- **Keywords**: `drama,billionaire,ceo,romance,secret identity,second chance,family,mystery,suspense,serial,novel`
+- **Ảnh**: iPhone 6.9" thay Search/Detail/Discover (thứ tự giữ: Search, Detail, Discover, Audio, Rewards, Reader);
+  iPad 13" thay Discover/Detail/Continue (thứ tự: Discover, Detail, Reader, Library, Rewards, Continue). File mới nằm
+  ở `store/screenshots/ios-6.9/` và `ipad-13/`. Cách chụp: simulator Release, AsyncStorage `stories:progress` đánh dấu
+  215 truyện thể loại Revenge + truyện 257, 508 là "đã đọc hết" (999) để hàng trang chủ tự ẩn chúng; status bar 9:41.
+  Các cỡ màn khác đều "Using Existing Assets".
+- **Header** (ô "Header and Search Results" mới của ASC): dựng lại `store/creative/universal-5244x2950.png` bằng
+  `render.sh` — bản cũ lấy ảnh Detail cũ có chip "Revenge". Search Results asset để trống (dùng ảnh chụp).
+- Notes cho reviewer giữ câu khai báo "realistic violence and mature themes such as betrayal" — đó là khai báo
+  trung thực cho reviewer, không phải marketing.
+- Đã trả lời trong submission (liệt kê đúng các chỗ sửa ở trên), bấm Update Review → Resubmit → "Waiting for Review".
+
+Rủi ro còn lại: bìa một số truyện TRONG APP có hình bạo hành thật (thể loại Billionaire trong Search, bìa "What She Told
+the Investigators"…). Reviewer mở app trên iPad có thể thấy — nếu bị 1.1 lần nữa thì nhìn vào đây trước.
+→ **Đã xử lý 17/11 (phía server, không cần build mới):** soát 532 bìa, thay 46 bìa có máu/vết thương/cảnh đang đánh/
+nửa kín nửa hở bằng ảnh nháp chưa dùng. Danh sách: `imports/mundodehistorias-drafts/review/cover_swap_20261117.json`;
+bìa cũ sao lưu ở `/root/data-backups/covers-before-swap-20261117.tgz`. Còn lại: vài TIÊU ĐỀ vẫn tả bạo lực (157, 165,
+166, 172, 247, 251, 252).
+
+---
+
+**Nộp lần đầu 11/11/2026 ~16:05 (giờ máy)** → "Waiting for Review"; tự phát hành ngay khi duyệt, giữ rating cũ (y như
+1.0.5). 4 ô đã kiểm lại sau khi tải lại trang. Notes 3.986/4.000 ký tự. Văn bản dưới đây là bản ĐÃ DÁN lần đầu (promo,
+description, keywords đã đổi lại như mục trên).
 
 Soạn 11/11/2026 (Tuấn: "1.0.5 đã duyệt. E thêm firebase analytics để tối ưu đi", rồi chọn "Nộp luôn" sau khi thử trên
 simulator). Build 14 archive tại máy (`Archives/2026-11-11/Stories 1.0.6 (14).xcarchive`) và upload bằng
