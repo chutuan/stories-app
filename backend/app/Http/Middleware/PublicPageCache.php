@@ -68,6 +68,8 @@ class PublicPageCache
         'public.tiny-seasons.privacy',
         'public.chibi-pet-quest',
         'public.chibi-pet-quest.privacy',
+        'public.midnight-post-office',
+        'public.midnight-post-office.privacy',
         'public.sitemap',
         'public.feed',
         'public.indexnow-key',

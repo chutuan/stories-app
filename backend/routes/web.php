@@ -53,6 +53,10 @@ Route::view('/tiny-seasons/privacy', 'public.tiny-seasons.privacy')->name('publi
 // App Store Connect của game trỏ về hai trang này, nên đừng đổi đường dẫn.
 Route::view('/chibi-pet-quest', 'public.chibi-pet-quest.support')->name('public.chibi-pet-quest');
 Route::view('/chibi-pet-quest/privacy', 'public.chibi-pet-quest.privacy')->name('public.chibi-pet-quest.privacy');
+// Midnight Post Office: game iPhone + Android khác của cùng người phát hành. App Store Connect,
+// Google Play, thông điệp đồng ý AdMob và màn Cài đặt trong game trỏ về hai trang này, nên đừng đổi đường dẫn.
+Route::view('/midnight-post-office', 'public.midnight-post-office.support')->name('public.midnight-post-office');
+Route::view('/midnight-post-office/privacy', 'public.midnight-post-office.privacy')->name('public.midnight-post-office.privacy');
 Route::get('/search', [ReadController::class, 'search'])->name('public.search');
 Route::get('/story/{story:slug}/chapter/{number}', [ReadController::class, 'chapter'])
     ->whereNumber('number')
