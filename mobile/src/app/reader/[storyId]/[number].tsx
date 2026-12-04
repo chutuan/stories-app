@@ -35,6 +35,7 @@ import { BannerAd, InlineAd, showRewarded } from '@/lib/ads';
 import { logEvent } from '@/lib/analytics';
 import { API_URL, ApiError, getStory, type Chapter } from '@/lib/api';
 import { formatCoins, plural } from '@/lib/format';
+import { maybeAskForReview, noteChapterRead } from '@/lib/review-prompt';
 import { SHEET_MAX_WIDTH, useResponsive } from '@/lib/responsive';
 import {
   ReaderPrefsProvider,
@@ -332,7 +333,25 @@ function ReaderScreen() {
     if (loggedChapterRef.current === key) return;
     loggedChapterRef.current = key;
     logEvent('read_chapter', { story_id: chapter.story.id, chapter: chapter.number });
+    noteChapterRead(chapter.story.id, chapter.number);
   }, [chapter, canRead]);
+
+  /**
+   * Lời mời đánh giá app (lib/review-prompt): xét MỘT lần mỗi chương, lúc dòng "End of Chapter"
+   * lọt vào màn hình. `endMarkY` gắn số chương như midAdBoxes để không dùng số đo của chương trước.
+   */
+  const endMarkY = useRef<{ chapter: number; y: number }>({ chapter: -1, y: 0 });
+  const reviewCheckedRef = useRef<string | null>(null);
+  const checkReachedEnd = useCallback(() => {
+    if (!chapter || !canRead) return;
+    const { chapter: measured, y } = endMarkY.current;
+    if (measured !== chapter.number || viewportH.current <= 0) return;
+    if (scrollY.current + viewportH.current < y) return;
+    const key = `${chapter.story.id}:${chapter.number}`;
+    if (reviewCheckedRef.current === key) return;
+    reviewCheckedRef.current = key;
+    maybeAskForReview(totalChapters != null && chapter.number >= totalChapters);
+  }, [chapter, canRead, totalChapters]);
 
   const notify = useCallback(
     (text: string, ok: boolean) => {
@@ -595,6 +614,7 @@ function ReaderScreen() {
             scrollY.current = e.nativeEvent.contentOffset.y;
             viewportH.current = e.nativeEvent.layoutMeasurement.height;
             syncTopBanner();
+            checkReachedEnd();
           }}
         >
           {/* Đầu chương */}
@@ -639,7 +659,15 @@ function ReaderScreen() {
           />
 
           {/* Kết chương */}
-          <View style={styles.endMark}>
+          <View
+            style={styles.endMark}
+            onLayout={(e) => {
+              // Mép DƯỚI của dòng kết chương: thấy trọn dòng này mới tính là đọc tới cuối.
+              const { y, height } = e.nativeEvent.layout;
+              endMarkY.current = { chapter: chapter.number, y: y + height };
+              checkReachedEnd();
+            }}
+          >
             <View style={[styles.endLine, { backgroundColor: rt.border }]} />
             <Text style={[styles.endText, { color: rt.faint }]}>
               End of Chapter {chapter.number}

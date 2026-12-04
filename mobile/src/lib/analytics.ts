@@ -14,6 +14,8 @@
  * - `screen_view`          màn đang xem (theo route, không kèm id truyện)
  * - `read_chapter`         mở được một chương để đọc {story_id, chapter}
  * - `rewarded_ad_watched`  xem hết quảng cáo có thưởng {placement: reader|rewards|audio}
+ * - `review_prompt`        đã xin hệ thống hiện hộp đánh giá app {reason: finished_story|chapters}
+ *                          (hệ thống có thể không hiện — xem lib/review-prompt)
  */
 import { NativeModule, requireOptionalNativeModule } from 'expo';
 

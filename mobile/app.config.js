@@ -52,7 +52,7 @@ module.exports = {
     // Phiên bản hiển thị cho người dùng. Tăng thủ công khi phát hành bản mới.
     // ios.buildNumber / android.versionCode KHÔNG khai ở đây: EAS tự quản lý
     // và tự tăng (cli.appVersionSource = "remote" + autoIncrement trong eas.json).
-    version: '1.0.6',
+    version: '1.0.7',
     orientation: 'portrait',
     icon: './assets/images/icon.png',
     scheme: 'stories',
@@ -165,6 +165,8 @@ module.exports = {
       // Xem giải thích trong plugins/with-kotlin-gradle-plugin.js.
       ['./plugins/with-kotlin-gradle-plugin', { version: KOTLIN_VERSION }],
       './plugins/with-analytics-defaults',
+      // Play chặn "tính năng phần cứng bắt buộc" screen.portrait — xem trong plugin.
+      './plugins/with-optional-portrait',
       [
         'expo-splash-screen',
         {
