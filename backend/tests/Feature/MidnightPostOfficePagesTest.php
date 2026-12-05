@@ -26,6 +26,7 @@ class MidnightPostOfficePagesTest extends TestCase
             ->assertSee('Google Mobile Ads SDK')
             ->assertSee('App Tracking Transparency')
             ->assertSee('Firebase Crashlytics')
+            ->assertSee('Game Center')
             ->assertSee(route('public.midnight-post-office'), false);
     }
 

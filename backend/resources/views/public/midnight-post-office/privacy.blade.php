@@ -4,8 +4,9 @@
   Connect, Google Play Console và thông điệp đồng ý (UMP) trong AdMob của game trỏ về trang này,
   nên đừng đổi đường dẫn. Nội dung phải khớp game (repo "Game relax", docs/phat-hanh-1-0.md):
   quảng cáo thưởng AdMob không cá nhân hoá, không xin ATT, bảng đồng ý UMP ở EEA/UK/CH; mua trong
-  app qua App Store / Google Play; Google Analytics for Firebase + Crashlytics; save chỉ nằm trên
-  máy. Thêm hay bớt SDK nào trong game thì sửa trang này trước khi phát hành bản đó.
+  app qua App Store / Google Play; Google Analytics for Firebase + Crashlytics (danh sách sự kiện
+  khớp scripts/ui/stats.gd và các chỗ gọi stats.event/once/daily/best); Game Center trên iPhone
+  từ bản 1.1 (thành tích + 3 bảng xếp hạng); save chỉ nằm trên máy. Thêm hay bớt SDK nào trong game thì sửa trang này trước khi phát hành bản đó.
   Không quảng cáo, không GA4, không quảng bá app Stories: route nằm trong $legalPage của layout.
 --}}
 @extends('public.layout')
@@ -75,8 +76,11 @@
 
   <h2>Game statistics and crash reports</h2>
   <p>To learn which parts of the game players enjoy and where they get stuck, the game uses Google
-    Analytics for Firebase. It records events such as starting the game, finishing a restoration,
-    reaching a new chapter, watching an ad or making a purchase, together with basic device
+    Analytics for Firebase. It records events such as starting the game, the first steps of the
+    tutorial (the first tap, merge, delivery and letter read), finishing a restoration, reaching a
+    new chapter or level, running out of energy, clearing a Puzzle Trail level, finishing the
+    Nightly Journal, answering the notification question, watching an ad or making a purchase,
+    together with basic device
     information (phone model, system version, language, country estimated from the IP address) and
     a random ID for this installation. It is not linked to your name or to any account, it is not
     used for advertising and it is not combined with data from other apps.</p>
@@ -88,6 +92,15 @@
     security terms</a>. We see these statistics only as totals and charts, never as a list of
     people.</p>
 
+  <h2>Game Center</h2>
+  <p>On iPhone, if you are signed in to Apple's Game Center, the game reports your achievements and
+    three leaderboard scores (the furthest Puzzle Trail level, Puzzle Trail stars and your
+    Postmaster level) to Game Center. Depending on your Game Center settings, your Game Center
+    nickname and these scores can be seen by other players. Game Center is run by Apple under the
+    <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple Privacy Policy</a>; the game
+    does not read your friends list or your contacts. You can sign out of Game Center, or change who
+    sees your profile, in your iPhone's Settings.</p>
+
   <h2>In-app purchases</h2>
   <p>The game offers optional purchases, such as baskets of tea for extra energy and the
     Postmaster's Club. They are sold by Apple through the App Store or by Google through Google
@@ -97,14 +110,15 @@
 
   <h2>What the game does not use</h2>
   <p>Midnight Post Office does not use the camera, microphone, photos, contacts or location
-    services, and it has no chat and no way to share anything with other players. The only links
+    services, and it has no chat. Apart from the Game Center scores described above, nothing is
+    shared with other players. The only links
     that lead out of the game are this policy and the support page, in Settings.</p>
 
   <h2>Who else receives data</h2>
-  <p>Only Google: for advertising, statistics and crash reports as described above, under the
-    <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>; and
-    Apple or Google for purchases, under their own privacy policies. We share data with no one else
-    and never sell it.</p>
+  <p>Only Google and Apple: Google for advertising, statistics and crash reports as described
+    above, under the <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy
+    Policy</a>; Apple or Google for purchases; and Apple for Game Center, under their own privacy
+    policies. We share data with no one else and never sell it.</p>
 
   <h2>Children</h2>
   <p>Midnight Post Office is a gentle game suitable for all ages, but it is not designed for or
