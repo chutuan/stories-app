@@ -57,6 +57,12 @@ Route::view('/chibi-pet-quest/privacy', 'public.chibi-pet-quest.privacy')->name(
 // Google Play, thông điệp đồng ý AdMob và màn Cài đặt trong game trỏ về hai trang này, nên đừng đổi đường dẫn.
 Route::view('/midnight-post-office', 'public.midnight-post-office.support')->name('public.midnight-post-office');
 Route::view('/midnight-post-office/privacy', 'public.midnight-post-office.privacy')->name('public.midnight-post-office.privacy');
+// Stranger Find: app iPhone khác của cùng người phát hành (tìm người quanh đây, chat). App Store
+// Connect, thông điệp đồng ý AdMob và màn Hồ sơ/Đăng nhập của app trỏ về ba trang này (terms có
+// #community-rules), nên đừng đổi đường dẫn.
+Route::view('/stranger-find', 'public.stranger-find.support')->name('public.stranger-find');
+Route::view('/stranger-find/privacy', 'public.stranger-find.privacy')->name('public.stranger-find.privacy');
+Route::view('/stranger-find/terms', 'public.stranger-find.terms')->name('public.stranger-find.terms');
 Route::get('/search', [ReadController::class, 'search'])->name('public.search');
 Route::get('/story/{story:slug}/chapter/{number}', [ReadController::class, 'chapter'])
     ->whereNumber('number')
