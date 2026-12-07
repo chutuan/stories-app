@@ -30,6 +30,7 @@ class StrangerFindPagesTest extends TestCase
             ->assertSee('200 metres')
             ->assertSee('Apple Push Notification service')
             ->assertSee('Google Mobile Ads SDK')
+            ->assertSee('OpenAI')
             ->assertSee('App Tracking Transparency')
             ->assertSee('18 or older')
             ->assertSee(route('public.stranger-find'), false);

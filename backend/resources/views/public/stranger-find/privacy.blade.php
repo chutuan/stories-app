@@ -4,7 +4,8 @@
   (UMP) trong AdMob và màn Hồ sơ của app trỏ về trang này, nên đừng đổi đường dẫn. Nội dung phải
   khớp app (repo "Stranger Find"): đăng nhập Apple chỉ xin tên; vị trí làm tròn lưới ~200 m, chỉ giữ
   bản mới nhất, ẩn sau 24 giờ, xoá khi tắt "Show me"; khách xem không lưu vị trí; ảnh đại diện mã hoá
-  lại 512 px, mất hết EXIF/GPS; tin nhắn lưu trên server (không mã hoá đầu-cuối); push qua APNs;
+  lại 512 px, mất hết EXIF/GPS; mọi ảnh được OpenAI Moderation kiểm tra trước khi lưu, app xin phép trước
+  và không đồng ý thì không đặt được ảnh (Hồ sơ › Photos), OpenAI chỉ nhận ảnh 512 px; tin nhắn lưu trên server (không mã hoá đầu-cuối); push qua APNs;
   banner AdMob không cá nhân hoá, không ATT, UMP ở EEA/UK/CH; xoá tài khoản xoá ngay mọi thứ (báo cáo
   mình gửi thì giữ, bỏ tên). Thêm SDK hay đổi cách lưu dữ liệu thì sửa trang này trước khi phát hành.
   Không quảng cáo, không GA4, không quảng bá app Stories: route nằm trong $legalPage của layout.
@@ -19,7 +20,7 @@
   </p>
 
   <h1>Stranger Find Privacy Policy</h1>
-  <p class="updated">Last updated: 6 December 2026</p>
+  <p class="updated">Last updated: 7 December 2026</p>
 
   <p>This policy explains what <strong>Stranger Find</strong>, the iPhone app for meeting people
     nearby, does with data. Stranger Find is made by Tuan Chu Duc, who also publishes
@@ -45,6 +46,19 @@
     square copy, and our server decodes it and saves a new 512 × 512 picture. The saved picture
     contains no metadata at all, so it never reveals where or when the photo was taken. You can
     change or remove your photo at any time.</p>
+
+  <h2>Photo checks</h2>
+  <p>To keep explicit content out of the app, every profile photo is checked automatically by
+    <strong>OpenAI's moderation service</strong> before it is saved. Before you choose a photo, the
+    app asks for your permission; adding a photo needs it. You can withdraw it at any time in
+    Profile › Photos: you then cannot add a new photo, and your current photo stays until you
+    remove it.</p>
+  <p>Our server sends OpenAI only the 512 × 512 picture, without your name, your account or any
+    other data, and OpenAI answers whether it shows nudity, graphic violence or self-harm. A photo
+    that fails the check, or that cannot be checked at that moment, is not saved. According to
+    OpenAI, data sent to its API is not used to train its models, and its moderation service does
+    not keep what it checks. Photos added with older versions of the app, which did not ask for this
+    permission, are never sent to OpenAI.</p>
 
   <h2>Location</h2>
   <p>The app asks for your location only while you are using it, never in the background. If you
@@ -123,6 +137,9 @@
       are visible, and the messages you send them.</li>
     <li><strong>Apple</strong> handles Sign in with Apple and delivers notifications, under the
       <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple Privacy Policy</a>.</li>
+    <li><strong>OpenAI</strong> checks the photos you add, with your permission, as described in
+      Photo checks, under its <a href="https://openai.com/enterprise-privacy/" rel="noopener">API data
+      commitments</a>.</li>
     <li><strong>Google</strong> serves the ads as described above, under the
       <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>.</li>
     <li><strong>Our hosting provider</strong> runs the server and database for us and may not use
