@@ -73,6 +73,8 @@ class PublicPageCache
         'public.stranger-find',
         'public.stranger-find.privacy',
         'public.stranger-find.terms',
+        'public.airfall',
+        'public.airfall.privacy',
         'public.sitemap',
         'public.feed',
         'public.indexnow-key',

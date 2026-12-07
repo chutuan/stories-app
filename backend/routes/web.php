@@ -63,6 +63,10 @@ Route::view('/midnight-post-office/privacy', 'public.midnight-post-office.privac
 Route::view('/stranger-find', 'public.stranger-find.support')->name('public.stranger-find');
 Route::view('/stranger-find/privacy', 'public.stranger-find.privacy')->name('public.stranger-find.privacy');
 Route::view('/stranger-find/terms', 'public.stranger-find.terms')->name('public.stranger-find.terms');
+// AIRFALL: game iPhone khác của cùng người phát hành (đào hầm theo lượt, repo "new pixel"). App Store
+// Connect của game trỏ Privacy Policy URL và Support URL về hai trang này, nên đừng đổi đường dẫn.
+Route::view('/airfall', 'public.airfall.support')->name('public.airfall');
+Route::view('/airfall/privacy', 'public.airfall.privacy')->name('public.airfall.privacy');
 Route::get('/search', [ReadController::class, 'search'])->name('public.search');
 Route::get('/story/{story:slug}/chapter/{number}', [ReadController::class, 'chapter'])
     ->whereNumber('number')
