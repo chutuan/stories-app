@@ -52,9 +52,35 @@ class TinySeasonsPagesTest extends TestCase
         $this->assertFileExists(public_path('images/tiny-seasons/og.jpg'));
     }
 
+    /**
+     * Trang thử thách (1.3): link trong bưu thiếp thử thách của game. Chỉ 12 câu; thanh Safari mang
+     * chính link đó để game mở đúng câu khi người ta tải xong. Không quảng cáo, không GA4.
+     */
+    public function test_trang_thu_thach(): void
+    {
+        config(['app.admob_publisher_id' => 'pub-123', 'app.ga_measurement_id' => 'G-TEST']);
+
+        $html = $this->get('/tiny-seasons/c/3')->assertOk()
+            ->assertSee('Tiny Seasons challenge #3')
+            ->assertSee('thử thách số 3')
+            ->getContent();
+        $this->assertStringContainsString(
+            '<meta name="apple-itunes-app" content="app-id=6836199833, app-argument='.route('public.tiny-seasons.challenge', ['number' => 3]).'">', $html);
+        $this->assertStringContainsString('https://apps.apple.com/app/id6836199833', $html);
+        $this->assertStringContainsString('noindex', $html);
+        $this->assertStringNotContainsString('adsbygoogle', $html);
+        $this->assertStringNotContainsString('googletagmanager', $html);
+
+        $this->get('/tiny-seasons/c/1')->assertOk();
+        $this->get('/tiny-seasons/c/12')->assertOk();
+        foreach (['/tiny-seasons/c/0', '/tiny-seasons/c/13', '/tiny-seasons/c/x', '/tiny-seasons/c/03', '/tiny-seasons/c/'] as $url) {
+            $this->get($url)->assertNotFound();
+        }
+    }
+
     public function test_duoc_cache_o_bien(): void
     {
-        foreach (['/tiny-seasons', '/tiny-seasons/privacy'] as $url) {
+        foreach (['/tiny-seasons', '/tiny-seasons/privacy', '/tiny-seasons/c/3'] as $url) {
             $this->get($url)->assertOk()->assertHeader('Cache-Control');
             $this->assertStringContainsString('s-maxage', (string) $this->get($url)->headers->get('Cache-Control'));
         }

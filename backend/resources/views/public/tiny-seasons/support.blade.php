@@ -9,7 +9,7 @@
 --}}
 @extends('public.layout')
 @section('title', 'Tiny Seasons: Cozy Weather Puzzle Game')
-@section('description', 'Tiny Seasons is a cozy puzzle game for iPhone and iPad: change the weather to guide little seeds across floating islands. 168 levels and a new puzzle every day. Help and contact.')
+@section('description', 'Tiny Seasons is a cozy puzzle game for iPhone and iPad: change the weather to guide little seeds across floating islands. 178 levels, a new puzzle every day and challenges to send to friends. Help and contact.')
 @section('og_image', asset('images/tiny-seasons/og.jpg'))
 @section('og_image_alt', 'Tiny Seasons: little seeds on a floating island with the rain, sun, frost and wind friends')
 @push('meta')
@@ -26,7 +26,7 @@
   </a>
 
   <p>Change the weather to guide little seeds across floating islands and make them bloom.
-    168 handcrafted levels, a new puzzle every day, no timers, no account.</p>
+    178 handcrafted levels, a new puzzle every day, no timers, no account.</p>
 
   <p>
     <a href="https://apps.apple.com/app/id6836199833" style="display:inline-block">
@@ -53,6 +53,7 @@
     <li><strong>Frost</strong> freezes the lake so seeds can walk across it.</li>
     <li><strong>Mushrooms</strong> grow tall in the rain and block the way, then shrink in the sun.</li>
     <li><strong>Lily pads</strong> drift one tile with each gust, carrying any seed sitting on them.</li>
+    <li><strong>Wind whorls</strong> spin a seed standing on them and blow it one tile against the wind.</li>
   </ul>
   <p>Bloom a flower on every glowing soil tile, using exactly the weather cards you are given. Each
     new weather card or obstacle is shown with a small animation the first time you meet it, and
@@ -65,7 +66,11 @@
     <li><strong>I ran out of hints.</strong> Tap the light bulb and watch a short video for two
       more. Ads are optional and never interrupt a level.</li>
     <li><strong>Daily puzzle.</strong> After the first 20 levels, a new puzzle opens every day, the
-      same for everyone, and Sundays bring a harder one. Missing a day costs nothing.</li>
+      same for everyone, and Sundays bring a harder one. Missing a day costs nothing, and a puzzle
+      from the past week still counts when you solve it.</li>
+    <li><strong>Challenges.</strong> After the first 8 levels, the puzzle-piece button on the title
+      screen opens twelve numbered puzzles. The paper-plane button sends one to a friend as a postcard
+      with a link that opens the same challenge in their game.</li>
     <li><strong>My progress is gone.</strong> Progress is kept on your device and, with iCloud on,
       follows you to your other iPhones and iPads and comes back after you reinstall the game.
       Without iCloud, deleting the game starts it again.</li>

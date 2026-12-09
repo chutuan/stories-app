@@ -66,6 +66,7 @@ class PublicPageCache
         'public.terms',
         'public.tiny-seasons',
         'public.tiny-seasons.privacy',
+        'public.tiny-seasons.challenge',
         'public.chibi-pet-quest',
         'public.chibi-pet-quest.privacy',
         'public.midnight-post-office',

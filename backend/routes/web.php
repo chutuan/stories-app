@@ -49,6 +49,12 @@ Route::view('/terms', 'public.terms')->name('public.terms');
 // trỏ Support URL và Privacy Policy URL về hai trang này, nên đừng đổi đường dẫn.
 Route::view('/tiny-seasons', 'public.tiny-seasons.support')->name('public.tiny-seasons');
 Route::view('/tiny-seasons/privacy', 'public.tiny-seasons.privacy')->name('public.tiny-seasons.privacy');
+// Thử thách gửi bạn (Tiny Seasons 1.3): bưu thiếp trong game mang link /tiny-seasons/c/<số>, có game thì iOS mở
+// thẳng game (file apple-app-site-association trên server, mục Tiny Seasons), chưa có thì tới trang này. Chỉ 12 câu;
+// đừng đổi đường dẫn: link đã nằm trong bưu thiếp người chơi gửi đi.
+Route::view('/tiny-seasons/c/{number}', 'public.tiny-seasons.challenge')
+    ->where('number', '[1-9]|1[0-2]')
+    ->name('public.tiny-seasons.challenge');
 // Chibi Pet Quest: game iPhone khác của cùng người phát hành. Thông điệp GDPR trong AdMob và
 // App Store Connect của game trỏ về hai trang này, nên đừng đổi đường dẫn.
 Route::view('/chibi-pet-quest', 'public.chibi-pet-quest.support')->name('public.chibi-pet-quest');

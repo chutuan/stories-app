@@ -16,7 +16,7 @@
   </p>
 
   <h1>Tiny Seasons Privacy Policy</h1>
-  <p class="updated">Last updated: 30 November 2026</p>
+  <p class="updated">Last updated: 9 December 2026</p>
 
   <p>This policy explains what the <strong>Tiny Seasons</strong> puzzle game for iPhone and iPad
     does with data. Tiny Seasons is made by Tuan Chu Duc, who also publishes {{ config('app.site_name') }}.
@@ -31,14 +31,15 @@
   <h2>What stays on your device and in your iCloud</h2>
   <p>The game stores the following on your phone or tablet. It is never sent to us:</p>
   <ul>
-    <li>which levels and daily puzzles you have solved and the stars you earned</li>
+    <li>which levels, daily puzzles and challenges you have solved and the stars you earned</li>
     <li>how many hints you have left</li>
     <li>your star wallet, the outfits you have bought for your sprout and the one it is wearing,
       your garden and the stickers in your album</li>
     <li>the transaction IDs of packs you bought, so that each pack is added only once</li>
     <li>a random ID for this installation, so that your devices can tell their hints and stars
       apart</li>
-    <li>your sound, music and daily reminder settings (these stay on the device)</li>
+    <li>your sound, music and daily reminder settings, and when you last opened the game, so the sprout on
+      the title screen can greet you (these stay on the device)</li>
     <li>if you add the game's home screen widget: how many daily puzzles you have solved, which of
       the last seven days you solved and the season you are playing, kept on the device for the widget only</li>
   </ul>
@@ -105,9 +106,12 @@
   <p>Apart from the Google Mobile Ads SDK described above and Apple's own Game Center, Tiny Seasons
     contains no analytics, crash-reporting, social, login or other third-party SDK, and it does not use the camera,
     microphone, contacts or location services. It never reads your photos.</p>
-  <p>After a level, or from your four-season garden, you can share a postcard through the iOS share
-    sheet. The picture is made on your device and goes only where you choose to send it. If you pick
-    “Save Image”, iOS asks your permission first so the game can add that picture to your photos.</p>
+  <p>After a level, from a challenge (to dare a friend), or from your four-season garden, you can share
+    a postcard through the iOS share sheet. The picture is made on your device and goes only where you
+    choose to send it. If you pick “Save Image”, iOS asks your permission first so the game can add that
+    picture to your photos. A challenge's postcard comes with a link to that challenge on tunastory.com:
+    the game reads only the challenge's number from it, and opened in a browser it is an ordinary visit
+    to this site.</p>
 
   <h2>Who else receives data</h2>
   <p>Only Google, for advertising as described above, under the
