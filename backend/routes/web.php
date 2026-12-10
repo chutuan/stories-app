@@ -73,6 +73,10 @@ Route::view('/stranger-find/terms', 'public.stranger-find.terms')->name('public.
 // Connect của game trỏ Privacy Policy URL và Support URL về hai trang này, nên đừng đổi đường dẫn.
 Route::view('/airfall', 'public.airfall.support')->name('public.airfall');
 Route::view('/airfall/privacy', 'public.airfall.privacy')->name('public.airfall.privacy');
+// Little Planet: game iPhone/iPad khác của cùng người phát hành (xây làng từ thời đồ đá, repo
+// "Surival"). App Store Connect, AdMob và nút Privacy trong game trỏ về hai trang này, nên đừng đổi đường dẫn.
+Route::view('/little-planet', 'public.little-planet.support')->name('public.little-planet');
+Route::view('/little-planet/privacy', 'public.little-planet.privacy')->name('public.little-planet.privacy');
 Route::get('/search', [ReadController::class, 'search'])->name('public.search');
 Route::get('/story/{story:slug}/chapter/{number}', [ReadController::class, 'chapter'])
     ->whereNumber('number')
