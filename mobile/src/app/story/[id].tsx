@@ -1,10 +1,11 @@
+import { VipOffer } from '@/store/vip';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip } from '@/components/chip';
@@ -28,17 +29,12 @@ import {
 import { getStory, type ChapterMeta, type Story } from '@/lib/api';
 import { formatCoins, formatViews, plural, storyStatusLabel } from '@/lib/format';
 import { CONTENT_MAX_WIDTH, useResponsive } from '@/lib/responsive';
-import { useReadPercent } from '@/store/history';
+import { usePlayback } from '@/store/playback';
+import { useHistory, useReadPercent } from '@/store/history';
 import { COIN_PER_CHAPTER, useWallet } from '@/store/wallet';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
-/**
- * Chương trong danh sách + trường `has_audio` mà backend đã bổ sung.
- * `ChapterMeta` trong `@/lib/api` chưa khai báo trường này (file api.ts do một
- * agent khác giữ), nên mở rộng tại chỗ. Nếu api.ts thêm `has_audio: boolean`
- * thì giao của hai kiểu vẫn ra `boolean`, không xung đột.
- */
 type ChapterItem = ChapterMeta & { has_audio?: boolean };
 
 /** Chiều cao vùng ảnh nền mờ (chưa tính safe-area); màn rộng bìa to hơn nên nền cao hơn. */
@@ -134,15 +130,14 @@ export default function StoryDetailScreen() {
 
   const chapters = useMemo<ChapterItem[]>(() => (story?.chapters ?? []) as ChapterItem[], [story]);
 
-  /**
-   * Đích của nút "Nghe": chương đầu tiên CÓ audio; truyện chưa có chương nào có audio thì
-   * chương đầu. Nút LUÔN bật (Tuấn yêu cầu 10/11/2026): màn nghe ghi lượt bấm lên server để
-   * biết chương nào được muốn nghe, rồi báo "Audio is currently unavailable" nếu chưa có file.
-   */
-  const audioChapter = useMemo(
-    () => chapters.find((c) => c.has_audio === true) ?? chapters[0] ?? null,
-    [chapters],
-  );
+  const { entries } = useHistory();
+  const { track } = usePlayback();
+  const lastEntry = entries.find((entry) => entry.storyId === story?.id);
+  const lastNumber = lastEntry?.nextAfterRead ?? lastEntry?.chapter;
+  const recent = chapters.find((chapter) => chapter.number === lastNumber);
+  const readChapter = recent ?? chapters[0];
+  // Giữ nút nghe cho truyện chưa có audio để ghi nhận nhu cầu.
+  const audioChapter = (recent?.has_audio ? recent : chapters.find((c) => c.has_audio)) ?? chapters[0];
   const percentOf = useReadPercent();
   const readPct = story ? percentOf(story.id, story.latest_chapter_number ?? story.chapters_count) : null;
 
@@ -172,7 +167,7 @@ export default function StoryDetailScreen() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Back"
-      onPress={() => router.back()}
+      onPress={() => router.canGoBack() ? router.back() : router.replace('/')}
       hitSlop={10}
       style={({ pressed }) => [
         styles.backBtn,
@@ -210,230 +205,136 @@ export default function StoryDetailScreen() {
     );
   }
 
+  const hasLockedChapters = chapters.some((ch) => !ch.is_free && !isUnlocked(story.id, ch.number));
   const saved = isSaved(story.id);
   const completed = story.status === 'completed';
-  const firstChapter = chapters[0]?.number ?? 1;
-
-  return (
-    <View style={styles.screen}>
-      <Stack.Screen options={{ headerShown: false }} />
-
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxxl }}>
-        {/* ---------- HERO: ảnh bìa phóng to + làm mờ làm nền ---------- */}
-        <View style={styles.hero}>
-          <View
-            pointerEvents="none"
-            style={[
-              styles.backdrop,
-              { height: (wide ? BACKDROP_HEIGHT_WIDE : BACKDROP_HEIGHT) + insets.top },
-            ]}>
-            {story.thumbnail_url ? (
-              <Image
-                source={{ uri: story.thumbnail_url }}
-                style={styles.backdropImage}
-                contentFit="cover"
-                blurRadius={40}
-                transition={280}
-                cachePolicy="memory-disk"
-                accessible={false}
-              />
-            ) : (
-              <LinearGradient
-                colors={coverGradient(story.id)}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.fill}
-              />
-            )}
-            {/* Phủ SÁNG: ảnh nhạt dần rồi hoà hẳn vào nền kem của app */}
+  const header = (
+    <>
+      {/* ---------- HERO: ảnh bìa phóng to + làm mờ làm nền ---------- */}
+      <View style={styles.hero}>
+        <View
+          pointerEvents="none"
+          style={[
+            styles.backdrop,
+            { height: (wide ? BACKDROP_HEIGHT_WIDE : BACKDROP_HEIGHT) + insets.top },
+          ]}>
+          {story.thumbnail_url ? (
+            <Image
+              source={{ uri: story.thumbnail_url }}
+              style={styles.backdropImage}
+              contentFit="cover"
+              blurRadius={40}
+              transition={280}
+              cachePolicy="memory-disk"
+              accessible={false}
+            />
+          ) : (
             <LinearGradient
-              colors={Gradients.backdropScrim}
-              locations={Gradients.backdropScrimLocations}
+              colors={coverGradient(story.id)}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
               style={styles.fill}
+            />
+          )}
+          {/* Phủ SÁNG: ảnh nhạt dần rồi hoà hẳn vào nền kem của app */}
+          <LinearGradient
+            colors={Gradients.backdropScrim}
+            locations={Gradients.backdropScrimLocations}
+            style={styles.fill}
+          />
+        </View>
+
+        <View
+          style={[
+            styles.heroContent,
+            wide && styles.heroContentWide,
+            { paddingTop: insets.top + 56 },
+          ]}>
+          {/* Bìa sắc nét, bo góc + bóng mềm */}
+          <View style={[styles.coverShadow, { width: coverWidth }]}>
+            <StoryCover
+              thumbnailUrl={story.thumbnail_url}
+              title={story.title}
+              seed={story.id}
+              showRibbon={false}
+              showChapters={false}
             />
           </View>
 
-          <View
-            style={[
-              styles.heroContent,
-              wide && styles.heroContentWide,
-              { paddingTop: insets.top + 56 },
-            ]}>
-            {/* Bìa sắc nét, bo góc + bóng mềm */}
-            <View style={[styles.coverShadow, { width: coverWidth }]}>
-              <StoryCover
-                thumbnailUrl={story.thumbnail_url}
-                title={story.title}
-                seed={story.id}
-                showRibbon={false}
-                showChapters={false}
-              />
-            </View>
+          <View style={wide ? styles.infoWide : styles.info}>
+            <Text style={[styles.title, wide && styles.titleWide]} numberOfLines={3}>
+              {story.title}
+            </Text>
 
-            <View style={wide ? styles.infoWide : styles.info}>
-              <Text style={[styles.title, wide && styles.titleWide]} numberOfLines={3}>
-                {story.title}
-              </Text>
-
-              {story.author ? (
-                <View style={styles.authorRow}>
-                  <Ionicons name="create-outline" size={13} color={Palette.muted} />
-                  <Text style={styles.author} numberOfLines={1}>
-                    {story.author}
-                  </Text>
-                </View>
-              ) : null}
-
-              {readPct != null ? (
-                <ReadProgress percent={readPct} style={[styles.readProgress, wide && styles.readProgressWide]} />
-              ) : null}
-
-              {/* ---------- Hàng thông tin nhanh: 3 ô ngăn cách (màn rộng: một dòng gọn) ---------- */}
-              {wide ? (
-                <View style={styles.statLine}>
-                  <StatInline
-                    icon={completed ? 'checkmark-done-outline' : 'time-outline'}
-                    text={storyStatusLabel(story.status)}
-                    tone={completed ? Palette.freeDeep : Palette.accentDeep}
-                  />
-                  <StatInline
-                    icon="layers-outline"
-                    text={plural(story.chapters_count, 'chapter', 'chapters')}
-                    tone={Palette.muted}
-                  />
-                  <StatInline
-                    icon="eye-outline"
-                    text={`${formatViews(story.views)} ${story.views === 1 ? 'view' : 'views'}`}
-                    tone={Palette.muted}
-                  />
-                </View>
-              ) : (
-                <View style={styles.statCard}>
-                  <StatCell
-                    icon={completed ? 'checkmark-done-outline' : 'time-outline'}
-                    value={storyStatusLabel(story.status)}
-                    label="Status"
-                    tone={completed ? Palette.freeDeep : Palette.accentDeep}
-                  />
-                  <View style={styles.statDivider} />
-                  <StatCell
-                    icon="layers-outline"
-                    value={String(story.chapters_count)}
-                    label="Chapters"
-                    tone={Palette.text}
-                  />
-                  <View style={styles.statDivider} />
-                  <StatCell
-                    icon="eye-outline"
-                    value={formatViews(story.views)}
-                    label="Views"
-                    tone={Palette.text}
-                  />
-                </View>
-              )}
-
-              {/* ---------- Thể loại ---------- */}
-              {story.categories.length > 0 ? (
-                <View style={[styles.chips, wide && styles.chipsWide]}>
-                  {story.categories.map((c) => (
-                    <Chip key={c.id} label={c.name} variant="accent" size="sm" />
-                  ))}
-                </View>
-              ) : null}
-
-              {/* ---------- Màn rộng: tóm tắt nằm ngay cạnh bìa ---------- */}
-              {wide && description ? (
-                <View style={styles.synopsisWide}>
-                  <Synopsis
-                    text={description}
-                    expanded={descExpanded}
-                    canToggle={canToggleDesc}
-                    onToggle={() => setDescExpanded((v) => !v)}
-                  />
-                </View>
-              ) : null}
-
-              {/* ---------- Hành động chính ---------- */}
-              <View style={styles.actions}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Read now"
-                  onPress={() => openChapter(firstChapter)}
-                  style={({ pressed }) => [styles.readBtn, pressed && styles.pressed]}>
-                  <Ionicons name="book" size={17} color={Palette.onAccent} />
-                  <Text style={styles.readBtnText}>Read now</Text>
-                </Pressable>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: saved }}
-                  accessibilityLabel={saved ? 'Remove from library' : 'Save to library'}
-                  onPress={() => toggleSaved(story.id)}
-                  style={({ pressed }) => [
-                    styles.saveBtn,
-                    saved && styles.saveBtnActive,
-                    pressed && styles.pressed,
-                  ]}>
-                  <Ionicons
-                    name={saved ? 'bookmark' : 'bookmark-outline'}
-                    size={17}
-                    color={saved ? Palette.accentDeep : Palette.muted}
-                  />
-                  <Text style={[styles.saveBtnText, saved && styles.saveBtnTextActive]}>
-                    {saved ? 'Saved' : 'Save'}
-                  </Text>
-                </Pressable>
+            {story.author ? (
+              <View style={styles.authorRow}>
+                <Ionicons name="create-outline" size={13} color={Palette.muted} />
+                <Text style={styles.author} numberOfLines={1}>
+                  {story.author}
+                </Text>
               </View>
+            ) : null}
 
-              {/* ---------- Nghe truyện (mờ đi chỉ khi truyện chưa có chương nào) ---------- */}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  audioChapter ? `Listen to chapter ${audioChapter.number}` : 'No chapters yet'
-                }
-                accessibilityState={{ disabled: !audioChapter }}
-                disabled={!audioChapter}
-                onPress={() => {
-                  if (audioChapter) openAudio(audioChapter.number);
-                }}
-                style={({ pressed }) => [
-                  styles.listenBtn,
-                  !audioChapter && styles.listenBtnDisabled,
-                  pressed && styles.pressed,
-                ]}>
-                <View
-                  style={[styles.listenIcon, !audioChapter && styles.listenIconDisabled]}
-                  pointerEvents="none">
-                  <Ionicons
-                    name="headset"
-                    size={16}
-                    color={audioChapter ? Palette.accentDeep : Palette.faint}
-                  />
-                </View>
-                <Text
-                  style={[styles.listenText, !audioChapter && styles.listenTextDisabled]}
-                  numberOfLines={1}>
-                  Listen
-                </Text>
-                <Text style={styles.listenHint} numberOfLines={1}>
-                  {audioChapter ? `Chapter ${audioChapter.number}` : 'No chapters yet'}
-                </Text>
-                {audioChapter ? (
-                  <Ionicons name="chevron-forward" size={15} color={Palette.accentDeep} />
-                ) : null}
-              </Pressable>
-            </View>
-          </View>
-        </View>
+            {readPct != null ? (
+              <ReadProgress percent={readPct} style={[styles.readProgress, wide && styles.readProgressWide]} />
+            ) : null}
 
-        {/* ---------- Giới thiệu ---------- */}
-        {!wide && description ? (
-          <View style={styles.section}>
-            <SectionHeader title="Synopsis" icon="information-circle-outline" />
-            <View style={styles.sectionBody}>
-              <View style={styles.card}>
+            {/* ---------- Hàng thông tin nhanh: 3 ô ngăn cách (màn rộng: một dòng gọn) ---------- */}
+            {wide ? (
+              <View style={styles.statLine}>
+                <StatInline
+                  icon={completed ? 'checkmark-done-outline' : 'time-outline'}
+                  text={storyStatusLabel(story.status)}
+                  tone={completed ? Palette.freeDeep : Palette.accentDeep}
+                />
+                <StatInline
+                  icon="layers-outline"
+                  text={plural(story.chapters_count, 'chapter', 'chapters')}
+                  tone={Palette.muted}
+                />
+                <StatInline
+                  icon="eye-outline"
+                  text={`${formatViews(story.views)} ${story.views === 1 ? 'view' : 'views'}`}
+                  tone={Palette.muted}
+                />
+              </View>
+            ) : (
+              <View style={styles.statCard}>
+                <StatCell
+                  icon={completed ? 'checkmark-done-outline' : 'time-outline'}
+                  value={storyStatusLabel(story.status)}
+                  label="Status"
+                  tone={completed ? Palette.freeDeep : Palette.accentDeep}
+                />
+                <View style={styles.statDivider} />
+                <StatCell
+                  icon="layers-outline"
+                  value={String(story.chapters_count)}
+                  label="Chapters"
+                  tone={Palette.text}
+                />
+                <View style={styles.statDivider} />
+                <StatCell
+                  icon="eye-outline"
+                  value={formatViews(story.views)}
+                  label="Views"
+                  tone={Palette.text}
+                />
+              </View>
+            )}
+
+            {/* ---------- Thể loại ---------- */}
+            {story.categories.length > 0 ? (
+              <View style={[styles.chips, wide && styles.chipsWide]}>
+                {story.categories.map((c) => (
+                  <Chip key={c.id} label={c.name} variant="accent" size="sm" />
+                ))}
+              </View>
+            ) : null}
+
+            {/* ---------- Màn rộng: tóm tắt nằm ngay cạnh bìa ---------- */}
+            {wide && description ? (
+              <View style={styles.synopsisWide}>
                 <Synopsis
                   text={description}
                   expanded={descExpanded}
@@ -441,43 +342,152 @@ export default function StoryDetailScreen() {
                   onToggle={() => setDescExpanded((v) => !v)}
                 />
               </View>
+            ) : null}
+
+            {/* ---------- Hành động chính ---------- */}
+            <View style={styles.actions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  recent ? `Continue reading chapter ${recent.number}` : readChapter ? 'Read now' : 'No chapters'
+                }
+                disabled={!readChapter}
+                accessibilityState={{ disabled: !readChapter }}
+                onPress={() => readChapter && openChapter(readChapter.number)}
+                style={({ pressed }) => [styles.readBtn, (!readChapter || pressed) && styles.pressed]}>
+                <Ionicons name="book" size={17} color={Palette.onAccent} />
+                <Text style={styles.readBtnText}>
+                  {recent ? `Continue · Ch. ${recent.number}` : readChapter ? 'Read now' : 'No chapters'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: saved }}
+                accessibilityLabel={saved ? 'Remove from library' : 'Save to library'}
+                onPress={() => toggleSaved(story.id)}
+                style={({ pressed }) => [
+                  styles.saveBtn,
+                  saved && styles.saveBtnActive,
+                  pressed && styles.pressed,
+                ]}>
+                <Ionicons
+                  name={saved ? 'bookmark' : 'bookmark-outline'}
+                  size={17}
+                  color={saved ? Palette.accentDeep : Palette.muted}
+                />
+                <Text style={[styles.saveBtnText, saved && styles.saveBtnTextActive]}>
+                  {saved ? 'Saved' : 'Save'}
+                </Text>
+              </Pressable>
+            </View>
+
+            {/* ---------- Nghe truyện (mờ đi chỉ khi truyện chưa có chương nào) ---------- */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                audioChapter ? `Listen to chapter ${audioChapter.number}` : 'No chapters yet'
+              }
+              accessibilityState={{ disabled: !audioChapter }}
+              disabled={!audioChapter}
+              onPress={() => {
+                if (audioChapter) openAudio(audioChapter.number);
+              }}
+              style={({ pressed }) => [
+                styles.listenBtn,
+                !audioChapter && styles.listenBtnDisabled,
+                pressed && styles.pressed,
+              ]}>
+              <View
+                style={[styles.listenIcon, !audioChapter && styles.listenIconDisabled]}
+                pointerEvents="none">
+                <Ionicons
+                  name="headset"
+                  size={16}
+                  color={audioChapter ? Palette.accentDeep : Palette.faint}
+                />
+              </View>
+              <Text
+                style={[styles.listenText, !audioChapter && styles.listenTextDisabled]}
+                numberOfLines={1}>
+                Listen
+              </Text>
+              <Text style={styles.listenHint} numberOfLines={1}>
+                {audioChapter ? `Chapter ${audioChapter.number}` : 'No chapters yet'}
+              </Text>
+              {audioChapter ? (
+                <Ionicons name="chevron-forward" size={15} color={Palette.accentDeep} />
+              ) : null}
+            </Pressable>
+            {hasLockedChapters && (
+              <View style={{ alignSelf: 'stretch', marginTop: Spacing.md }}>
+                <VipOffer placement="story" />
+              </View>
+            )}
+          </View>
+        </View>
+      </View>
+
+      {/* ---------- Giới thiệu ---------- */}
+      {!wide && description ? (
+        <View style={styles.section}>
+          <SectionHeader title="Synopsis" icon="information-circle-outline" />
+          <View style={styles.sectionBody}>
+            <View style={styles.card}>
+              <Synopsis
+                text={description}
+                expanded={descExpanded}
+                canToggle={canToggleDesc}
+                onToggle={() => setDescExpanded((v) => !v)}
+              />
             </View>
           </View>
-        ) : null}
-
-        {/* ---------- Danh sách chương ---------- */}
-        <View style={[styles.section, wide && styles.sectionWide]}>
-          <SectionHeader
-            title="Chapters"
-            icon="list-outline"
-            subtitle={
-              chapters.length > 0 ? plural(chapters.length, 'chapter', 'chapters') : undefined
-            }
-          />
-          {chapters.length > 0 ? (
-            <View style={styles.sectionBody}>
-              <View style={styles.chapterList}>
-                {chapters.map((ch, index) => (
-                  <ChapterRow
-                    key={ch.id}
-                    chapter={ch}
-                    first={index === 0}
-                    unlocked={isUnlocked(story.id, ch.number)}
-                    onPress={() => openChapter(ch.number)}
-                  />
-                ))}
-              </View>
-            </View>
-          ) : (
-            <EmptyState
-              icon="book-outline"
-              title="No chapters yet"
-              description="This story has no published chapters. Check back later!"
-            />
-          )}
         </View>
-      </ScrollView>
+      ) : null}
 
+      {/* ---------- Danh sách chương ---------- */}
+      <View style={[styles.section, wide && styles.sectionWide]}>
+        <SectionHeader
+          title="Chapters"
+          icon="list-outline"
+          subtitle={
+            chapters.length > 0 ? plural(chapters.length, 'chapter', 'chapters') : undefined
+          }
+        />
+      </View>
+    </>
+  );
+
+  return (
+    <View style={styles.screen}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <FlatList
+        data={chapters}
+        keyExtractor={(chapter) => String(chapter.id)}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: insets.bottom + (track ? 160 : Spacing.xxxl) }}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          <EmptyState
+            icon="book-outline"
+            title="No chapters yet"
+            description="This story has no published chapters. Check back later!"
+          />
+        }
+        renderItem={({ item, index }) => (
+          <View style={[styles.chapterWrap, wide && styles.sectionWide]}>
+            <ChapterRow
+              chapter={item}
+              first={index === 0}
+              last={index === chapters.length - 1}
+              current={item === recent}
+              unlocked={isUnlocked(story.id, item.number)}
+              onPress={() => openChapter(item.number)}
+              onListen={() => openAudio(item.number)}
+            />
+          </View>
+        )}
+      />
       {backButton}
     </View>
   );
@@ -570,11 +580,17 @@ function ChapterRow({
   chapter,
   unlocked,
   first,
+  last,
+  current,
+  onListen,
   onPress,
 }: {
   chapter: ChapterItem;
   unlocked: boolean;
   first: boolean;
+  last: boolean;
+  current: boolean;
+  onListen: () => void;
   onPress: () => void;
 }) {
   const free = chapter.is_free;
@@ -583,58 +599,60 @@ function ChapterRow({
   const hasAudio = chapter.has_audio === true;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Chapter ${chapter.number}: ${label}${hasAudio ? ', audio available' : ''}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.chapterRow,
-        !first && styles.chapterRowDivider,
-        pressed && styles.chapterRowPressed,
-      ]}>
-      <View
-        style={[styles.numBox, free && styles.numBoxFree, unlocked && styles.numBoxUnlocked]}>
-        <Text
-          style={[styles.numText, free && styles.numTextFree, unlocked && styles.numTextUnlocked]}
-          numberOfLines={1}>
-          {chapter.number}
-        </Text>
-      </View>
-
-      <Text style={[styles.chapterTitle, !open && styles.chapterTitleLocked]} numberOfLines={1}>
-        {label}
-      </Text>
-
-      {/* Chỉ báo chương có audio — KHÔNG bọc Pressable: Pressable lồng nhau
-          dựng ra <button> lồng <button> trên web (DOM không hợp lệ). Muốn nghe
-          thì dùng nút "Nghe truyện" ở đầu trang. */}
-      {hasAudio ? (
-        <View style={styles.rowListen}>
-          <Ionicons name="headset-outline" size={14} color={Palette.accentDeep} />
+    <View style={[
+      styles.chapterList,
+      first && styles.firstRow,
+      last && styles.lastRow,
+      current && styles.currentRow,
+    ]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Chapter ${chapter.number}: ${label}, ${free ? 'free' : unlocked ? 'unlocked' : formatCoins(COIN_PER_CHAPTER)}${current ? ', last opened' : ''}`}
+        onPress={onPress}
+        style={({ pressed }) => [styles.chapterRow, pressed && styles.chapterRowPressed]}>
+        <View
+          style={[styles.numBox, free && styles.numBoxFree, unlocked && styles.numBoxUnlocked]}>
+          <Text
+            style={[styles.numText, free && styles.numTextFree, unlocked && styles.numTextUnlocked]}
+            numberOfLines={1}>
+            {chapter.number}
+          </Text>
         </View>
-      ) : null}
 
-      {/* Chip mặc định `alignSelf: flex-start` -> phải kéo về giữa hàng cho thẳng với số chương */}
-      {free ? (
-        <Chip label="Free" variant="free" size="sm" style={styles.rowChip} />
-      ) : unlocked ? (
-        <Chip
-          label="Unlocked"
-          variant="accent"
-          size="sm"
-          icon="checkmark-circle"
-          style={styles.rowChip}
-        />
-      ) : (
-        <Chip
-          label={formatCoins(COIN_PER_CHAPTER)}
-          variant="coin"
-          size="sm"
-          icon="lock-closed"
-          style={styles.rowChip}
-        />
+        <Text style={[styles.chapterTitle, !open && styles.chapterTitleLocked]} numberOfLines={1}>
+          {label}
+        </Text>
+
+        {free ? (
+          <Chip label="Free" variant="free" size="sm" style={styles.rowChip} />
+        ) : unlocked ? (
+          <Chip
+            label="Unlocked"
+            variant="accent"
+            size="sm"
+            icon="checkmark-circle"
+            style={styles.rowChip}
+          />
+        ) : (
+          <Chip
+            label={formatCoins(COIN_PER_CHAPTER)}
+            variant="coin"
+            size="sm"
+            icon="lock-closed"
+            style={styles.rowChip}
+          />
+        )}
+      </Pressable>
+      {hasAudio && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Listen to chapter ${chapter.number}`}
+          onPress={onListen}
+          style={({ pressed }) => [styles.rowListen, pressed && styles.pressed]}>
+          <Ionicons name="headset-outline" size={20} color={Palette.accentDeep} />
+        </Pressable>
       )}
-    </Pressable>
+    </View>
   );
 }
 
@@ -693,9 +711,9 @@ function DetailSkeleton({ topInset }: { topInset: number }) {
       <View style={[styles.section, wide && styles.sectionWide]}>
         <Skeleton width="45%" height={17} radius={Radius.xs} style={styles.skelHeading} />
         <View style={styles.sectionBody}>
-          <View style={styles.chapterList}>
+          <View>
             {[0, 1, 2, 3, 4, 5].map((i) => (
-              <View key={i} style={[styles.chapterRow, i !== 0 && styles.chapterRowDivider]}>
+              <View key={i} style={[styles.chapterList, styles.skeletonRow, i === 0 && styles.firstRow, i === 5 && styles.lastRow]}>
                 <Skeleton width={34} height={28} radius={Radius.sm} />
                 <View style={styles.skelFlex}>
                   <Skeleton height={12} width={`${70 - (i % 3) * 12}%`} radius={Radius.xs} />
@@ -948,13 +966,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm,
-    height: 48,
+    minHeight: 52,
     borderRadius: Radius.pill,
     // cam ĐẶC + chữ trắng (accentDeep mới đủ tương phản với onAccent)
     backgroundColor: Palette.accentDeep,
     ...Shadow.card,
   },
   readBtnText: {
+    flexShrink: 1,
+    textAlign: 'center',
     color: Palette.onAccent,
     fontSize: FontSize.body,
     fontWeight: FontWeight.black,
@@ -964,7 +984,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm - 2,
-    height: 48,
+    minHeight: 52,
     paddingHorizontal: Spacing.lg,
     borderRadius: Radius.pill,
     borderWidth: 1,
@@ -991,7 +1011,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'stretch',
     gap: Spacing.sm,
-    height: 46,
+    minHeight: 52,
     marginTop: Spacing.md,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.pill,
@@ -1027,6 +1047,7 @@ const styles = StyleSheet.create({
     color: Palette.faint,
   },
   listenHint: {
+    maxWidth: '50%',
     color: Palette.faint,
     fontSize: FontSize.tiny,
     fontWeight: FontWeight.medium,
@@ -1074,25 +1095,37 @@ const styles = StyleSheet.create({
   },
 
   // --- Danh sách chương ---
+  chapterWrap: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: Spacing.screen,
+  },
   chapterList: {
-    borderRadius: Radius.card,
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: Palette.surface,
     borderWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 0,
     borderColor: Palette.border,
     overflow: 'hidden',
-    ...Shadow.card,
   },
+  firstRow: { borderTopLeftRadius: Radius.card, borderTopRightRadius: Radius.card },
+  lastRow: {
+    borderBottomLeftRadius: Radius.card,
+    borderBottomRightRadius: Radius.card,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  currentRow: { backgroundColor: Palette.accentDim },
+  skeletonRow: { padding: Spacing.md, gap: Spacing.md },
   chapterRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.md,
     minHeight: 56,
-  },
-  chapterRowDivider: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Palette.border,
   },
   chapterRowPressed: {
     backgroundColor: Palette.surfaceAlt,
@@ -1138,8 +1171,9 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   rowListen: {
-    width: 26,
-    height: 26,
+    width: 48,
+    height: 48,
+    marginRight: Spacing.xs,
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

@@ -56,7 +56,7 @@ const SURFACE_HEX = '#FFFFFF';
 /** mực (chữ tối) — gốc của border, overlay, bóng đổ */
 const INK_HEX = '#1A1614';
 const ACCENT_HEX = '#FF9052';
-const ACCENT_DEEP_HEX = '#F2703A';
+const ACCENT_DEEP_HEX = '#A33C14';
 const COIN_HEX = '#E8961B';
 const FREE_HEX = '#17A97C';
 const DANGER_HEX = '#E0574B';
@@ -98,7 +98,7 @@ export const Palette = {
   /** vàng nhạt — để tô, không làm màu chữ */
   coinSoft: '#F5C173',
   /** vàng đậm — màu chữ/icon xu trên nền sáng */
-  coinDeep: '#B9740C',
+  coinDeep: '#824B04',
   coinDim: withAlpha(COIN_HEX, 0.14),
   coinBorder: withAlpha(COIN_HEX, 0.35),
 
@@ -107,7 +107,7 @@ export const Palette = {
   /** xanh nhạt — để tô, không làm màu chữ */
   freeSoft: '#7FD8BB',
   /** xanh đậm — màu chữ/icon "miễn phí" trên nền sáng */
-  freeDeep: '#0E8862',
+  freeDeep: '#096341',
   freeDim: withAlpha(FREE_HEX, 0.13),
   freeBorder: withAlpha(FREE_HEX, 0.32),
 
@@ -119,8 +119,8 @@ export const Palette = {
 
   // --- Chữ ---
   text: INK_HEX,
-  muted: '#6E635C',
-  faint: '#9C918A',
+  muted: '#514640',
+  faint: '#675C55',
   /** chữ TỐI đặt trên nền màu sáng đặc (pill vàng/xanh) */
   onLight: INK_HEX,
   /** chữ/icon TRẮNG trên nền cam đặc (dùng với accentDeep cho đủ tương phản) */
@@ -165,8 +165,8 @@ export const ReaderSurfaces = {
     bg: WHITE_HEX,
     surface: '#F4EFEA',
     text: READER_INK.white,
-    muted: '#6E635C',
-    faint: '#9C918A',
+    muted: '#514640',
+    faint: '#675C55',
     border: withAlpha(READER_INK.white, 0.1),
     dark: false,
   },
@@ -174,8 +174,8 @@ export const ReaderSurfaces = {
     bg: '#FBF3E4',
     surface: '#F2E6CD',
     text: READER_INK.sepia,
-    muted: '#7A6746',
-    faint: '#A28E6C',
+    muted: '#624F31',
+    faint: '#695536',
     border: withAlpha(READER_INK.sepia, 0.14),
     dark: false,
   },
@@ -183,8 +183,8 @@ export const ReaderSurfaces = {
     bg: '#E8F3EC',
     surface: '#D7E9DE',
     text: READER_INK.mint,
-    muted: '#4C6A5E',
-    faint: '#7B968A',
+    muted: '#375447',
+    faint: '#415E52',
     border: withAlpha(READER_INK.mint, 0.14),
     dark: false,
   },
@@ -193,7 +193,7 @@ export const ReaderSurfaces = {
     surface: '#272019',
     text: READER_INK.night,
     muted: '#A79C93',
-    faint: '#7D736C',
+    faint: '#B5A99F',
     border: withAlpha(READER_INK.night, 0.16),
     dark: true,
   },
@@ -234,7 +234,7 @@ export const Gradients = {
   /** nền hero / thẻ nổi bật — kem ấm nhạt dần về trắng */
   hero: ['#FFE9D8', '#FFF5EC', SURFACE_HEX] as const,
   /** nút / pill nhấn — cam sáng -> cam đậm (chữ trắng đọc tốt) */
-  accent: [ACCENT_HEX, ACCENT_DEEP_HEX] as const,
+  accent: ['#B2481A', ACCENT_DEEP_HEX] as const,
 } as const;
 
 /**
@@ -333,24 +333,15 @@ export const Radius = {
 /* ------------------------------------------------------------------ */
 
 export const FontSize = {
-  /** 26 — tiêu đề lớn đầu màn hình */
-  display: 26,
-  /** 20 — tiêu đề mục lớn */
-  h1: 20,
-  /** 17 — tiêu đề mục / tên truyện lớn */
-  h2: 17,
-  /** 15 — chữ thường */
-  body: 15,
-  /** 13 — chữ nhỏ (tên truyện trong card) */
-  small: 13,
-  /** 12 — caption / meta */
-  caption: 12,
-  /** 11 — badge, nhãn siêu nhỏ */
-  tiny: 11,
-  /** 9 — ribbon */
-  micro: 9,
-  /** 17 — nội dung chương đọc */
-  reader: 17,
+  display: 28,
+  h1: 23,
+  h2: 20,
+  body: 17,
+  small: 16,
+  caption: 15,
+  tiny: 13,
+  micro: 11,
+  reader: 20,
 } as const;
 
 export const FontWeight = {
@@ -362,20 +353,13 @@ export const FontWeight = {
 } as const satisfies Record<string, NonNullable<TextStyle['fontWeight']>>;
 
 export const LineHeight = {
-  /** 32 */
-  display: 32,
-  /** 26 */
-  h1: 26,
-  /** 23 */
-  h2: 23,
-  /** 22 */
-  body: 22,
-  /** 18 */
-  small: 18,
-  /** 16 */
-  caption: 16,
-  /** 30 = 17 * 1.75 — nội dung chương */
-  reader: 30,
+  display: 35,
+  h1: 30,
+  h2: 27,
+  body: 25,
+  small: 22,
+  caption: 21,
+  reader: 35,
 } as const;
 
 /** Style chữ dựng sẵn — spread vào StyleSheet.create để đồng bộ toàn app. */

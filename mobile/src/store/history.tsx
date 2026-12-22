@@ -37,6 +37,8 @@ export interface HistoryEntry {
   /** chương đọc gần nhất (số thứ tự) */
   chapter: number;
   chapterTitle: string | null;
+  /** Đích khi đã đọc hết chương này. null = hết truyện, undefined = đang đọc. */
+  nextAfterRead?: number | null;
   /** tổng số chương lúc đọc; null nếu chưa biết */
   chaptersCount: number | null;
   /** chương xa nhất từng mở — quay lại đọc chương cũ không làm tụt số này */
@@ -45,7 +47,7 @@ export interface HistoryEntry {
   readAt: number;
 }
 
-export type HistoryInput = Omit<HistoryEntry, 'readAt' | 'maxChapter'>;
+export type HistoryInput = Omit<HistoryEntry, 'readAt' | 'maxChapter'> & { completed?: boolean };
 
 /**
  * Đã đọc hết truyện = đã mở tới chương cuối. `lastChapter`: số chương cuối HIỆN TẠI nếu
@@ -116,10 +118,15 @@ function parse(raw: string | null): HistoryEntry[] {
         title: e.title,
         thumbnailUrl: typeof e.thumbnailUrl === 'string' ? e.thumbnailUrl : null,
         chapter: e.chapter,
+        nextAfterRead:
+          e.nextAfterRead === null ||
+          (typeof e.nextAfterRead === 'number' && Number.isInteger(e.nextAfterRead) && e.nextAfterRead > e.chapter)
+            ? e.nextAfterRead
+            : undefined,
         chapterTitle: typeof e.chapterTitle === 'string' ? e.chapterTitle : null,
         chaptersCount: typeof e.chaptersCount === 'number' ? e.chaptersCount : null,
         // Dòng lưu từ bản cũ chưa có trường này: chương đang đọc là thứ duy nhất biết được.
-        maxChapter: typeof e.maxChapter === 'number' ? Math.max(e.maxChapter, e.chapter) : e.chapter,
+        maxChapter: typeof e.maxChapter === 'number' ? Math.max(e.maxChapter, e.chapter - 0.5) : e.chapter,
         readAt: e.readAt,
       }))
       .sort((a, b) => b.readAt - a.readAt)
@@ -152,7 +159,7 @@ function applyOp(state: HistoryState, op: HistoryOp): HistoryState {
   }
   return {
     entries: applyRecord(state.entries, op.input),
-    progress: bumpProgress(state.progress, op.input.storyId, op.input.chapter),
+    progress: bumpProgress(state.progress, op.input.storyId, op.input.chapter - (op.input.completed ? 0 : 0.5)),
   };
 }
 
@@ -160,11 +167,12 @@ function applyRecord(list: HistoryEntry[], input: HistoryInput): HistoryEntry[] 
   const prev = list.find((e) => e.storyId === input.storyId);
   const entry: HistoryEntry = {
     ...input,
+    nextAfterRead: input.completed ? input.nextAfterRead : undefined,
     // Giữ thông tin cũ nếu lượt ghi mới chưa có (vd. bìa tải sau nội dung chương).
     thumbnailUrl: input.thumbnailUrl ?? prev?.thumbnailUrl ?? null,
     chaptersCount: input.chaptersCount ?? prev?.chaptersCount ?? null,
     chapterTitle: input.chapterTitle ?? (prev?.chapter === input.chapter ? prev.chapterTitle : null),
-    maxChapter: Math.max(prev?.maxChapter ?? 0, input.chapter),
+    maxChapter: Math.max(prev?.maxChapter ?? 0, input.chapter - (input.completed ? 0 : 0.5)),
     readAt: Date.now(),
   };
   return [entry, ...list.filter((e) => e.storyId !== input.storyId)].slice(0, HISTORY_LIMIT);

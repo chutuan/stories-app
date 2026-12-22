@@ -1,3 +1,4 @@
+import { useVip } from '@/store/vip';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -103,10 +104,11 @@ export function AudioUnlocksProvider({ children }: { children: React.ReactNode }
     };
   }, [commit]);
 
+  const {active:vip} = useVip();
   const isAudioUnlocked = useCallback(
     (storyId: number | string, number: number | string) =>
-      (state.unlocks[unlockKey(storyId, number)] ?? 0) > state.now,
-    [state],
+      vip || (state.unlocks[unlockKey(storyId, number)] ?? 0) > state.now,
+    [state,vip],
   );
 
   const unlockAudio = useCallback(

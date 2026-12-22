@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -54,6 +54,7 @@ export function ReaderSettingsSheet({ visible, onClose }: ReaderSettingsSheetPro
     theme,
     brightness,
     brightnessSupported,
+    setFontSize,
     stepFontSize,
     stepLineHeight,
     setTheme,
@@ -97,93 +98,123 @@ export function ReaderSettingsSheet({ visible, onClose }: ReaderSettingsSheetPro
             accessibilityLabel="Close"
             style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
           >
-            <Ionicons name="close" size={18} color={Palette.muted} />
+            <Ionicons name="close" size={25} color={Palette.muted} />
           </Pressable>
         </View>
 
-        {/* ---------- Độ sáng ---------- */}
-        <View style={styles.brightnessRow}>
-          <Ionicons name="sunny-outline" size={16} color={Palette.faint} />
-          <Slider
-            style={styles.slider}
-            minimumValue={0}
-            maximumValue={1}
-            value={brightness}
-            disabled={!brightnessSupported}
-            onValueChange={previewBrightness}
-            onSlidingComplete={commitBrightness}
-            minimumTrackTintColor={Palette.accent}
-            maximumTrackTintColor={Palette.surfaceAlt}
-            thumbTintColor={Palette.accentDeep}
-            accessibilityLabel="Brightness"
-          />
-          <Ionicons name="sunny" size={22} color={Palette.coinDeep} />
-        </View>
+        <ScrollView contentContainerStyle={styles.options}>
+          <View style={[styles.preview, { backgroundColor: READER_THEMES[theme].bg }]}>
+            <Text
+              style={{
+                color: READER_THEMES[theme].text,
+                fontSize,
+                lineHeight: Math.round(fontSize * lineHeight),
+              }}
+            >
+              The sun rose over the quiet lake.
+            </Text>
+          </View>
+          {/* ---------- Cỡ chữ ---------- */}
+          <Section label="Font size" value={`${fontSize}pt`}>
+            <StepButton
+              accessibilityLabel="Decrease font size"
+              disabled={fontSize <= FONT_SIZE_MIN}
+              onPress={() => stepFontSize(-1)}
+            >
+              <Text style={[styles.aa, styles.aaSmall]}>Aa</Text>
+              <Ionicons name="remove" size={16} color={Palette.muted} />
+            </StepButton>
+            <StepButton
+              accessibilityLabel="Increase font size"
+              disabled={fontSize >= FONT_SIZE_MAX}
+              onPress={() => stepFontSize(1)}
+            >
+              <Text style={[styles.aa, styles.aaBig]}>Aa</Text>
+              <Ionicons name="add" size={16} color={Palette.muted} />
+            </StepButton>
+          </Section>
 
-        {/* ---------- Cỡ chữ ---------- */}
-        <Section label="Font size" value={`${fontSize}pt`}>
-          <StepButton
-            accessibilityLabel="Decrease font size"
-            disabled={fontSize <= FONT_SIZE_MIN}
-            onPress={() => stepFontSize(-1)}
-          >
-            <Text style={[styles.aa, styles.aaSmall]}>Aa</Text>
-            <Ionicons name="remove" size={16} color={Palette.muted} />
-          </StepButton>
-          <StepButton
-            accessibilityLabel="Increase font size"
-            disabled={fontSize >= FONT_SIZE_MAX}
-            onPress={() => stepFontSize(1)}
-          >
-            <Text style={[styles.aa, styles.aaBig]}>Aa</Text>
-            <Ionicons name="add" size={16} color={Palette.muted} />
-          </StepButton>
-        </Section>
-
-        {/* ---------- Giãn dòng ---------- */}
-        <Section label="Line spacing" value={formatRatio(lineHeight)}>
-          <StepButton
-            accessibilityLabel="Decrease line spacing"
-            disabled={lineHeight <= LINE_HEIGHT_MIN}
-            onPress={() => stepLineHeight(-1)}
-          >
-            <LineIcon gap={3} />
-            <Ionicons name="remove" size={16} color={Palette.muted} />
-          </StepButton>
-          <StepButton
-            accessibilityLabel="Increase line spacing"
-            disabled={lineHeight >= LINE_HEIGHT_MAX}
-            onPress={() => stepLineHeight(1)}
-          >
-            <LineIcon gap={7} />
-            <Ionicons name="add" size={16} color={Palette.muted} />
-          </StepButton>
-        </Section>
-
-        {/* ---------- Nền đọc ---------- */}
-        <View style={styles.block}>
-          <Text style={styles.blockLabel}>Background</Text>
-          <View style={styles.themeRow}>
-            {READER_THEME_ORDER.map((key) => (
-              <ThemeSwatch
-                key={key}
-                themeKey={key}
-                selected={key === theme}
-                onPress={() => setTheme(key)}
-              />
+          <View style={styles.presets}>
+            {[20, 24, 28].map((size) => (
+              <Pressable
+                key={size}
+                accessibilityRole="button"
+                accessibilityLabel={`Set font size to ${size} points`}
+                accessibilityState={{ selected: fontSize === size }}
+                onPress={() => setFontSize(size)}
+                style={[styles.preset, fontSize === size && styles.selected]}
+              >
+                <Text style={[styles.presetText, fontSize === size && { color: Palette.white }]}>
+                  {size} pt
+                </Text>
+              </Pressable>
             ))}
           </View>
-        </View>
+          {/* ---------- Giãn dòng ---------- */}
+          <Section label="Line spacing" value={formatRatio(lineHeight)}>
+            <StepButton
+              accessibilityLabel="Decrease line spacing"
+              disabled={lineHeight <= LINE_HEIGHT_MIN}
+              onPress={() => stepLineHeight(-1)}
+            >
+              <LineIcon gap={3} />
+              <Ionicons name="remove" size={16} color={Palette.muted} />
+            </StepButton>
+            <StepButton
+              accessibilityLabel="Increase line spacing"
+              disabled={lineHeight >= LINE_HEIGHT_MAX}
+              onPress={() => stepLineHeight(1)}
+            >
+              <LineIcon gap={7} />
+              <Ionicons name="add" size={16} color={Palette.muted} />
+            </StepButton>
+          </Section>
 
-        <Pressable
-          onPress={reset}
-          accessibilityRole="button"
-          accessibilityLabel="Reset to defaults"
-          style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}
-        >
-          <Ionicons name="refresh" size={14} color={Palette.muted} />
-          <Text style={styles.resetText}>Reset defaults</Text>
-        </Pressable>
+          {/* ---------- Nền đọc ---------- */}
+          <View style={styles.block}>
+            <Text style={styles.blockLabel}>Background</Text>
+            <View style={styles.themeRow}>
+              {READER_THEME_ORDER.map((key) => (
+                <ThemeSwatch
+                  key={key}
+                  themeKey={key}
+                  selected={key === theme}
+                  onPress={() => setTheme(key)}
+                />
+              ))}
+            </View>
+          </View>
+
+          <Text style={styles.blockLabel}>Brightness</Text>
+          {/* ---------- Độ sáng ---------- */}
+          <View style={styles.brightnessRow}>
+            <Ionicons name="sunny-outline" size={16} color={Palette.faint} />
+            <Slider
+              style={styles.slider}
+              minimumValue={0}
+              maximumValue={1}
+              value={brightness}
+              disabled={!brightnessSupported}
+              onValueChange={previewBrightness}
+              onSlidingComplete={commitBrightness}
+              minimumTrackTintColor={Palette.accent}
+              maximumTrackTintColor={Palette.surfaceAlt}
+              thumbTintColor={Palette.accentDeep}
+              accessibilityLabel="Brightness"
+            />
+            <Ionicons name="sunny" size={22} color={Palette.coinDeep} />
+          </View>
+
+          <Pressable
+            onPress={reset}
+            accessibilityRole="button"
+            accessibilityLabel="Reset to defaults"
+            style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}
+          >
+            <Ionicons name="refresh" size={14} color={Palette.muted} />
+            <Text style={styles.resetText}>Reset defaults</Text>
+          </Pressable>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -193,15 +224,7 @@ export function ReaderSettingsSheet({ visible, onClose }: ReaderSettingsSheetPro
 /* Khối "nhãn + giá trị" kèm 2 nút chỉnh                               */
 /* ------------------------------------------------------------------ */
 
-function Section({
-  label,
-  value,
-  children,
-}: {
-  label: string;
-  value: string;
-  children: React.ReactNode;
-}) {
+function Section({ label, value, children }: { label: string; value: string; children: React.ReactNode }) {
   return (
     <View style={styles.block}>
       <View style={styles.blockHead}>
@@ -312,7 +335,26 @@ const styles = StyleSheet.create({
     opacity: Layout.pressedOpacity,
   },
 
+  options: { gap: Spacing.lg, paddingBottom: Spacing.sm },
+  preview: {
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: Palette.borderStrong,
+  },
+  presets: { flexDirection: 'row', gap: Spacing.sm },
+  preset: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Palette.surfaceAlt,
+    borderRadius: Radius.md,
+  },
+  selected: { backgroundColor: Palette.accentDeep },
+  presetText: { fontSize: FontSize.body, fontWeight: FontWeight.bold, color: Palette.text },
   sheet: {
+    maxHeight: '90%',
     position: 'absolute',
     left: 0,
     right: 0,
@@ -342,14 +384,15 @@ const styles = StyleSheet.create({
     marginTop: -Spacing.xs,
   },
   title: {
+    flexShrink: 1,
     color: Palette.text,
     fontSize: FontSize.h2,
     fontWeight: FontWeight.black,
     lineHeight: LineHeight.h2,
   },
   closeBtn: {
-    width: 30,
-    height: 30,
+    width: 48,
+    height: 48,
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -372,7 +415,7 @@ const styles = StyleSheet.create({
   },
   slider: {
     flex: 1,
-    height: 36,
+    height: 48,
   },
 
   // --- Khối cỡ chữ / giãn dòng ---
@@ -386,10 +429,9 @@ const styles = StyleSheet.create({
   },
   blockLabel: {
     color: Palette.muted,
-    fontSize: FontSize.caption,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.bold,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    flexShrink: 1,
   },
   blockValue: {
     color: Palette.accentDeep,
@@ -406,7 +448,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm,
-    height: 56,
+    minHeight: 56,
     borderRadius: Radius.md,
     backgroundColor: Palette.surfaceAlt,
     borderWidth: StyleSheet.hairlineWidth,
@@ -444,7 +486,7 @@ const styles = StyleSheet.create({
   },
   swatch: {
     alignSelf: 'stretch',
-    height: 56,
+    minHeight: 56,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -483,6 +525,7 @@ const styles = StyleSheet.create({
 
   // --- Đặt lại ---
   resetBtn: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'center',
@@ -493,7 +536,7 @@ const styles = StyleSheet.create({
   },
   resetText: {
     color: Palette.muted,
-    fontSize: FontSize.caption,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semibold,
   },
 });

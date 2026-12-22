@@ -163,7 +163,7 @@ export interface StoryCardViewProps {
 }
 
 /**
- * Card truyện: khối TRẮNG bo 16 + bóng mềm, bên trong là bìa + tên (2 dòng)
+ * Card truyện: khối TRẮNG bo 16 + bóng mềm, bên trong là bìa + tên (3 dòng)
  * + thể loại (1 dòng). Tap -> /story/[id].
  *
  * memo: lưới iPad gắn cả trăm thẻ cùng lúc; mỗi lần danh sách tải thêm trang (bật/tắt
@@ -199,7 +199,7 @@ export const StoryCardView = memo(function StoryCardView({
               seed={story.id}
             />
             <View style={styles.meta}>
-              <Text style={styles.title} numberOfLines={2}>
+              <Text style={styles.title} numberOfLines={3}>
                 {story.title}
               </Text>
               {showCategory && categoryText ? (
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
   },
   category: {
     color: Palette.muted,
-    fontSize: FontSize.tiny,
+    fontSize: FontSize.caption,
     fontWeight: FontWeight.medium,
     lineHeight: LineHeight.caption,
   },

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import {
   Platform,
   StyleSheet,
@@ -116,7 +116,8 @@ let nativeAvailable = false;
 const nativeModulePresent =
   TurboModuleRegistry.get('RNGoogleMobileAdsModule') != null;
 
-if (nativeModulePresent) {
+function initializeAds() {
+  if (!nativeModulePresent || nativeAvailable) return;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = require('react-native-google-mobile-ads') as AdsModule;
@@ -156,10 +157,27 @@ if (nativeModulePresent) {
  */
 const NON_PERSONALIZED: AdRequestOptions = { requestNonPersonalizedAdsOnly: true };
 
-export const adsAvailable = nativeAvailable;
+export const adsAvailable = nativeModulePresent;
+let allowed = false;
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+export function setAdsAllowed(next: boolean) {
+  if (next === allowed) return;
+  if (next) initializeAds();
+  allowed = next;
+  listeners.forEach(listener => listener());
+}
+const canShowAds = () => allowed;
+export function useAdsAllowed() {
+  return useSyncExternalStore(subscribe, canShowAds, () => false);
+}
 
 /** Banner ở đầu màn đọc. Placeholder khi không có native module. */
 export function BannerAd() {
+  if (!useAdsAllowed()) return null;
   if (adsModule && nativeAvailable) {
     const RealBanner = adsModule.BannerAd;
     const size = adsModule.BannerAdSize.ANCHORED_ADAPTIVE_BANNER ?? adsModule.BannerAdSize.BANNER;
@@ -210,6 +228,7 @@ export function InlineAd({
   onFrame?: (frame: InlineFrame) => void;
 }) {
   const [failed, setFailed] = useState(false);
+  if (!useAdsAllowed()) return null;
   const onLayout = onFrame
     ? (e: LayoutChangeEvent) => onFrame({ y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height })
     : undefined;
@@ -274,6 +293,7 @@ const AD_WATCH_TIMEOUT_MS = 300_000;
 export type RewardedPlacement = 'reader' | 'rewards' | 'audio';
 
 export function showRewarded(placement: RewardedPlacement): Promise<RewardedResult> {
+  if (!allowed) return Promise.resolve({ rewarded: false });
   if (!adsModule || !nativeAvailable) {
     // KHÔNG có native module (Expo Go, web, hoặc build thiếu). Chỉ bản dev mới được
     // cấp thưởng giả để thử luồng xu; bản phát hành phải TỪ CHỐI.
@@ -336,6 +356,7 @@ export function showRewarded(placement: RewardedPlacement): Promise<RewardedResu
       };
 
       on(mod.RewardedAdEventType.LOADED, () => {
+        if (!allowed || settled) return finish({ rewarded: false });
         // Đã có hàng -> chắc chắn sẽ hiện, nới ngay mốc chờ. Nếu vẫn để mốc 30s của
         // lúc tải mà mạng chậm làm tải mất 29s, mốc đó sẽ hết hạn ngay giữa lúc
         // quảng cáo vừa mở -> trả về "không nhận thưởng" trong khi người dùng đang

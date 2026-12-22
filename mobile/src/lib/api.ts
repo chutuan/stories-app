@@ -148,6 +148,9 @@ export interface StoriesParams {
   /** true = chỉ truyện MIỄN PHÍ TOÀN BỘ (free_chapters >= chapters_count) */
   free?: boolean;
   page?: number;
+  completed?: boolean;
+  audio?: boolean;
+  long?: boolean;
 }
 
 // ---- Fetch helper ----
@@ -162,7 +165,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
+export async function request<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
   // Tự build query string bằng encodeURIComponent thay vì URL.searchParams,
   // vì URL của React Native (không có polyfill) có searchParams không đáng tin.
   let url = `${API_URL}${path}`;
@@ -175,13 +178,18 @@ async function request<T>(path: string, params?: Record<string, string | number 
       url += `?${query}`;
     }
   }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
   const res = await fetch(url, {
+    signal: controller.signal,
     headers: { Accept: 'application/json' },
   });
   if (!res.ok) {
     throw new ApiError(res.status, path);
   }
   return (await res.json()) as T;
+  } finally { clearTimeout(timer); }
 }
 
 // ---- Endpoints ----
@@ -206,6 +214,9 @@ export function getStories(params: StoriesParams = {}): Promise<Paginated<StoryC
     category: params.category,
     sort: params.sort,
     free: params.free ? 1 : undefined,
+    status: params.completed ? 'completed' : undefined,
+    audio: params.audio ? 1 : undefined,
+    min_chapters: params.long ? 50 : undefined,
     page: params.page,
   });
 }

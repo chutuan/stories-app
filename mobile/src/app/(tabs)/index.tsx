@@ -1,3 +1,4 @@
+import { VipOffer } from '@/store/vip';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,7 +20,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chip } from '@/components/chip';
 import { EmptyState } from '@/components/empty-state';
 import { ReadProgress } from '@/components/read-progress';
-import { SectionHeader } from '@/components/section-header';
 import { Skeleton } from '@/components/skeleton';
 import { StoryCardSkeleton, StoryCardView, StoryCover } from '@/components/story-card';
 import {
@@ -45,9 +45,10 @@ import {
   type StoryCard,
   type StorySort,
 } from '@/lib/api';
+import { logEvent } from '@/lib/analytics';
 import { formatViews, plural, storyStatusLabel } from '@/lib/format';
 import { gridFor, useResponsive } from '@/lib/responsive';
-import { useHasRead, useHideFinished, useReadPercent } from '@/store/history';
+import { useHistory, useHasRead, useHideFinished, useReadPercent } from '@/store/history';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
@@ -55,20 +56,10 @@ type IoniconName = keyof typeof Ionicons.glyphMap;
 /* HẰNG SỐ                                                             */
 /* ------------------------------------------------------------------ */
 
-/** Khoảng cách giữa 2 card trong hàng ngang; bề rộng card lấy từ useResponsive(). */
-const CARD_GAP = Spacing.gutter;
 /** Bề rộng bìa trong hero màn rộng. */
 const HERO_WIDE_COVER = 200;
 /** Ô thể loại hẹp nhất trên màn rộng (iPhone giữ 2 cột). */
 const CATEGORY_TILE_MIN = 200;
-/** Số dòng thẻ của mỗi hàng ngang: thẻ xếp theo cột (1–2 ở cột đầu, 3–4 ở cột hai…)
- *  để truyện đứng đầu danh sách luôn nằm trong phần nhìn thấy, cuộn ngang theo từng cột. */
-const ROW_LINES = 2;
-/** Số truyện tối đa một hàng ngang — khớp SHELF_SIZE của backend (7 cột x 2 dòng). */
-const SHELF_SIZE = 14;
-/** Khoảng cách dọc giữa các dòng thẻ — bằng khoảng cách hàng của lưới truyện. */
-const ROW_LINE_GAP = Spacing.xl;
-
 /** Số thẻ giả khi lưới đang tải. */
 const GRID_SKELETON_COUNT = 6;
 /** Số hàng giả khi bảng xếp hạng đang tải. */
@@ -95,16 +86,11 @@ const TABS: { key: TabKey; label: string }[] = [
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const [tab, setTab] = useState<TabKey>('discover');
   /** Giữ ở màn hình (không ở RankFeed) để "More" của hàng tuần mở sẵn "This week". */
   const [rankPeriod, setRankPeriod] = useState<RankPeriod>('all');
   /** Tăng lên mỗi lần bấm icon "Thể loại" -> tab Khám phá cuộn tới mục Thể loại. */
   const [categoryFocus, setCategoryFocus] = useState(0);
-
-  const openSearch = useCallback(() => {
-    router.push('/search');
-  }, [router]);
 
   const focusCategories = useCallback(() => {
     setTab('discover');
@@ -122,14 +108,19 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + Spacing.xs }]}>
-      {/* ---------- Header: logo + tìm kiếm + thể loại ---------- */}
+      {/* ---------- Header: logo + thể loại + VIP ---------- */}
       <View style={styles.header}>
         <Text style={styles.logo} accessibilityRole="header">
-          <Text style={styles.logoAccent}>Sto</Text>ries
+          Stories
         </Text>
         <View style={styles.headerActions}>
-          <IconButton icon="search-outline" label="Search stories" onPress={openSearch} />
-          <IconButton icon="grid-outline" label="Browse genres" onPress={focusCategories} />
+          <Pressable
+            onPress={focusCategories}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.genresButton, pressed && styles.pressed]}>
+            <Text style={styles.tabLabel}>Genres</Text>
+          </Pressable>
+          <VipOffer placement="home" />
         </View>
       </View>
 
@@ -169,27 +160,6 @@ export default function HomeScreen() {
 /* ------------------------------------------------------------------ */
 /* HEADER                                                              */
 /* ------------------------------------------------------------------ */
-
-function IconButton({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: IoniconName;
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={6}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}>
-      <Ionicons name={icon} size={19} color={Palette.text} />
-    </Pressable>
-  );
-}
 
 function TabRow({ value, onChange }: { value: TabKey; onChange: (key: TabKey) => void }) {
   return (
@@ -312,33 +282,48 @@ function DiscoverTab({
     [scrollToCategories],
   );
 
-  const openSearch = useCallback(() => {
-    router.push('/search');
-  }, [router]);
-
   // Truyện người dùng đã đọc hết không mời lại ở trang chủ. Nổi bật = truyện xem nhiều nhất
   // tuần mà người dùng CHƯA MỞ chương nào (từ 1.0.4); đã đọc rồi thì lấy truyện kế trong bảng
   // xếp hạng. Đọc hết cả nhóm ứng viên thì quay về truyện chưa đọc hết đầu tiên.
   const hideFinished = useHideFinished();
+  const { entries } = useHistory();
+  const recent = entries.find((entry) => entry.nextAfterRead !== null);
+  const resumeNumber = recent?.nextAfterRead ?? recent?.chapter;
   const hasRead = useHasRead();
   const featured = useMemo(() => {
     const pool = home?.featured_pool ?? (home?.featured ? [home.featured] : []);
     return pool.find((story) => !hasRead(story.id)) ?? hideFinished(pool)[0] ?? null;
   }, [hideFinished, hasRead, home]);
-  // Hàng ngay dưới nổi bật: xem nhiều nhất tuần, bỏ truyện đang nổi bật cho khỏi lặp lại.
-  // Tuần chưa có lượt xem (hoặc server chưa có `weekly`) thì quay về "Recently updated".
-  const weekly = useMemo(
-    () =>
-      hideFinished(home?.weekly ?? [])
-        .filter((story) => story.id !== featured?.id)
-        .slice(0, SHELF_SIZE),
-    [hideFinished, home, featured],
-  );
-  const updated = useMemo(() => hideFinished(home?.updated ?? []), [hideFinished, home]);
-  const newest = useMemo(() => hideFinished(home?.newest ?? []), [hideFinished, home]);
-  const showWeekly = weekly.length > 0;
-  const isEmpty =
-    !loading && !error && !featured && weekly.length === 0 && updated.length === 0 && newest.length === 0;
+  // Mỗi truyện chỉ xuất hiện trong một mục của trang Khám phá.
+  const { suggestions, weekly, updated, newest } = useMemo(() => {
+    const popular = home?.weekly ?? [];
+    const latest = home?.newest ?? [];
+    const changes = home?.updated ?? [];
+    const pool = [...new Map(
+      [...popular, ...latest, ...changes, ...(home?.featured_pool ?? [])].map((item) => [item.id, item]),
+    ).values()];
+    const seen = new Set(entries.map((item) => item.storyId));
+    const genres = new Set(
+      pool.filter((item) => seen.has(item.id)).flatMap((item) => item.categories.map((c) => c.id)),
+    );
+    const used = new Set([featured?.id, recent?.storyId]);
+    const take = (items: StoryCard[], limit = items.length) => {
+      const result = hideFinished(items).filter((item) => !used.has(item.id)).slice(0, limit);
+      result.forEach((item) => used.add(item.id));
+      return result;
+    };
+    const suggestions = take(
+      pool.filter((item) => !seen.has(item.id) && item.categories.some((c) => genres.has(c.id))),
+      6,
+    );
+    const weekly = take(popular, 6);
+    const newest = take(latest, 6);
+    const updated = weekly.length ? [] : take(changes);
+    return { suggestions, weekly, updated, newest };
+  }, [entries, featured, hideFinished, home, recent?.storyId]);
+
+  const isEmpty = !loading && !error && !featured && !recent &&
+    ![suggestions, weekly, updated, newest].some((items) => items.length);
 
   return (
     <ScrollView
@@ -355,6 +340,33 @@ function DiscoverTab({
           progressBackgroundColor={Palette.surface}
         />
       }>
+      {recent && resumeNumber != null && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Continue reading ${recent.title}, chapter ${resumeNumber}`}
+          style={({ pressed }) => [styles.resume, pressed && styles.pressed]}
+          onPress={() => {
+            logEvent('resume_tap', { target: recent.nextAfterRead ? 'next' : 'current' });
+            router.push(`/reader/${recent.storyId}/${resumeNumber}`);
+          }}>
+          <View style={{ width: 54 }}>
+            <StoryCover
+              thumbnailUrl={recent.thumbnailUrl}
+              title={recent.title}
+              seed={recent.storyId}
+              showRibbon={false}
+              showChapters={false}
+              radius={Radius.sm}
+            />
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.resumeLabel}>{recent.nextAfterRead ? 'Next chapter' : 'Continue reading'}</Text>
+            <Text numberOfLines={2} style={styles.resumeTitle}>{recent.title}</Text>
+            <Text style={styles.resumeChapter}>Chapter {resumeNumber}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={25} color={Palette.accentDeep} />
+        </Pressable>
+      )}
       {loading ? (
         <DiscoverSkeleton heroHeight={heroHeight} tiles={tiles} wide={wide} />
       ) : error ? (
@@ -388,34 +400,17 @@ function DiscoverTab({
             )
           ) : null}
 
-          {showWeekly ? (
-            <Row
-              title="Most read this week"
-              subtitle="Top stories of the last 7 days"
-              icon="flame"
-              stories={weekly}
-              onSeeMore={onSeeRanking}
-            />
+          <StoryShelf title="For you" stories={suggestions} />
+          {weekly.length ? (
+            <StoryShelf title="Most read this week" stories={weekly} onSeeAll={onSeeRanking} />
           ) : (
-            <Row
-              title="Recently updated"
-              subtitle="Stories with new chapters"
-              icon="flame"
-              stories={updated}
-              onSeeMore={openSearch}
-            />
+            <StoryShelf title="Recently updated" stories={updated} />
           )}
-          <Row
-            title="Newest"
-            subtitle="Just added to the shelf"
-            icon="sparkles"
-            stories={newest}
-            onSeeMore={onSeeNewest}
-          />
+          <StoryShelf title="Newest" stories={newest} onSeeAll={onSeeNewest} />
 
           {categories.length > 0 ? (
             <View style={styles.section} onLayout={onCategoryLayout}>
-              <SectionHeader title="Genres" subtitle="Pick a genre you love" icon="grid" />
+              <Text accessibilityRole="header" style={styles.shelfHeading}>Genres</Text>
               <View style={[styles.catGrid, { columnGap: tiles.gap, rowGap: tiles.gap }]}>
                 {categories.map((category) => (
                   <CategoryTile key={category.id} category={category} width={tiles.cellWidth} />
@@ -444,7 +439,7 @@ function Hero({ story, height }: { story: Story; height: number }) {
   }, [router, story.id]);
 
   return (
-    <View style={[styles.hero, { height }]}>
+    <View style={[styles.hero, { minHeight: height }]}>
       {story.thumbnail_url && imgState !== 'error' ? (
         <Image
           source={{ uri: story.thumbnail_url }}
@@ -677,52 +672,79 @@ function HeroWide({ story }: { story: Story }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* HÀNG NGANG                                                          */
-/* ------------------------------------------------------------------ */
+/* Danh sách truyện trên trang Khám phá */
 
-function Row({
+function StoryShelf({
   title,
-  subtitle,
-  icon,
   stories,
-  onSeeMore,
+  onSeeAll,
 }: {
   title: string;
-  subtitle?: string;
-  icon?: IoniconName;
   stories: StoryCard[];
-  onSeeMore?: () => void;
+  onSeeAll?: () => void;
 }) {
-  const { rowCardWidth } = useResponsive();
-  const columns = useMemo(() => {
-    const out: StoryCard[][] = [];
-    for (let i = 0; i < stories.length; i += ROW_LINES) out.push(stories.slice(i, i + ROW_LINES));
-    return out;
-  }, [stories]);
+  const { width } = useResponsive();
+  const router = useRouter();
+  const percentOf = useReadPercent();
+  const [expanded, setExpanded] = useState(false);
+  const twoColumns = width >= 760;
+  const limit = twoColumns ? 6 : 3;
+  const visible = expanded ? stories : stories.slice(0, limit);
+  if (!stories.length) return null;
 
-  if (stories.length === 0) return null;
   return (
     <View style={styles.section}>
-      <SectionHeader title={title} subtitle={subtitle} icon={icon} onPress={onSeeMore} />
-      <FlatList
-        horizontal
-        data={columns}
-        keyExtractor={(column) => String(column[0].id)}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.rowList}
-        snapToInterval={rowCardWidth + CARD_GAP}
-        snapToAlignment="start"
-        decelerationRate="fast"
-        disableIntervalMomentum
-        initialNumToRender={4}
-        renderItem={({ item: column }) => (
-          <View style={styles.rowColumn}>
-            {column.map((story) => (
-              <StoryCardView key={story.id} story={story} width={rowCardWidth} />
-            ))}
-          </View>
-        )}
-      />
+      <Text accessibilityRole="header" style={styles.shelfHeading}>{title}</Text>
+      <View style={styles.shelf}>
+        {visible.map((story, index) => {
+          const percent = percentOf(story.id, story.latest_chapter_number ?? story.chapters_count);
+          const meta = [story.categories[0]?.name, plural(story.chapters_count, 'chapter', 'chapters')]
+            .filter(Boolean).join(' · ');
+          return (
+            <Pressable
+              key={story.id}
+              accessibilityRole="link"
+              accessibilityLabel={`${story.title}, ${meta}${percent == null ? '' : `, ${percent}% read`}`}
+              onPress={() => router.push(`/story/${story.id}`)}
+              style={({ pressed }) => [
+                styles.storyItem,
+                twoColumns && styles.halfItem,
+                index >= (twoColumns ? 2 : 1) && styles.storyDivider,
+                pressed && styles.pressed,
+              ]}>
+              <View style={styles.smallCover}>
+                <StoryCover
+                  thumbnailUrl={story.thumbnail_url}
+                  title={story.title}
+                  seed={story.id}
+                  radius={Radius.sm}
+                  showRibbon={false}
+                  showChapters={false}
+                />
+              </View>
+              <View style={styles.storyInfo}>
+                <Text style={styles.storyName}>{story.title}</Text>
+                <Text style={styles.storyMeta}>{meta}</Text>
+                {percent != null && <ReadProgress percent={percent} />}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+      {(onSeeAll || stories.length > limit) && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={onSeeAll ? undefined : { expanded }}
+          onPress={onSeeAll ?? (() => setExpanded((value) => !value))}
+          style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+          <Text style={styles.moreLabel}>{onSeeAll ? 'See all' : expanded ? 'Show less' : 'Show more'}</Text>
+          <Ionicons
+            name={onSeeAll ? 'chevron-forward' : expanded ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={Palette.accentDeep}
+          />
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -1244,7 +1266,7 @@ function DiscoverSkeleton({
           />
         </View>
       ) : (
-        <View style={[styles.hero, { height: heroHeight }]}>
+        <View style={[styles.hero, { minHeight: heroHeight }]}>
           <Skeleton style={StyleSheet.absoluteFill} width="100%" height="100%" radius={0} />
           <LinearGradient colors={Gradients.heroScrim} style={styles.heroScrim} pointerEvents="none" />
           <View style={styles.heroContent} pointerEvents="none">
@@ -1280,28 +1302,25 @@ function DiscoverSkeleton({
 }
 
 function RowSkeleton() {
-  const { width, rowCardWidth } = useResponsive();
-  // đủ cột lấp bề ngang hiện tại (iPhone 3 cột, cột thứ ba ló một phần)
-  const count = Math.ceil((width - Spacing.screen) / (rowCardWidth + CARD_GAP));
   return (
     <View style={styles.section}>
       <View style={styles.skelHeader}>
         <Skeleton width={128} height={18} radius={Radius.xs} />
       </View>
-      <View style={styles.skelRow}>
-        {Array.from({ length: count }, (_, i) => (
-          <View key={i} style={styles.rowColumn}>
-            {Array.from({ length: ROW_LINES }, (_, line) => (
-              <StoryCardSkeleton key={line} width={rowCardWidth} />
-            ))}
+      <View style={styles.shelf}>
+        {[0, 1, 2].map((index) => (
+          <View key={index} style={styles.storyItem}>
+            <Skeleton width={78} height={104} radius={Radius.sm} />
+            <View style={styles.storyInfo}>
+              <Skeleton width="90%" height={18} radius={Radius.xs} />
+              <Skeleton width="55%" height={15} radius={Radius.xs} />
+            </View>
           </View>
         ))}
       </View>
     </View>
   );
 }
-
-/* ------------------------------------------------------------------ */
 
 const styles = StyleSheet.create({
   screen: {
@@ -1321,6 +1340,7 @@ const styles = StyleSheet.create({
   // --- Header ---
   header: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.md,
@@ -1328,30 +1348,22 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.sm,
   },
   logo: {
+    flexShrink: 1,
     color: Palette.text,
     fontSize: FontSize.display,
     fontWeight: FontWeight.black,
     lineHeight: LineHeight.display,
     letterSpacing: -0.6,
   },
-  logoAccent: {
-    color: Palette.accentDeep,
-  },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
   },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
+  genresButton: {
+    minHeight: 48,
+    paddingHorizontal: Spacing.sm,
     justifyContent: 'center',
-    backgroundColor: Palette.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Palette.border,
-    ...Shadow.sm,
   },
 
   // --- Hàng tab ---
@@ -1363,10 +1375,14 @@ const styles = StyleSheet.create({
     flexGrow: 0,
   },
   tabRow: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
     paddingHorizontal: Spacing.screen,
     gap: Spacing.xl,
   },
   tabItem: {
+    minHeight: 48,
+    justifyContent: 'space-between',
     alignItems: 'center',
     paddingTop: Spacing.sm,
     gap: Spacing.sm - 2,
@@ -1402,6 +1418,22 @@ const styles = StyleSheet.create({
   },
 
   // --- Tab Khám phá ---
+  resume: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    marginHorizontal: Spacing.screen,
+    marginBottom: Spacing.lg,
+    backgroundColor: Palette.surface,
+    borderRadius: Radius.card,
+    borderColor: Palette.accentBorder,
+    borderWidth: 1,
+    ...Shadow.sm,
+  },
+  resumeLabel: { color: Palette.accentDeep, fontWeight: FontWeight.bold, fontSize: FontSize.small },
+  resumeTitle: { color: Palette.text, fontWeight: FontWeight.bold, fontSize: FontSize.h2, marginVertical: 3 },
+  resumeChapter: { color: Palette.muted, fontSize: FontSize.caption },
   discoverContent: {
     paddingTop: Spacing.md,
     paddingBottom: Spacing.xxxl,
@@ -1409,13 +1441,42 @@ const styles = StyleSheet.create({
   section: {
     marginTop: Spacing.xxl,
   },
-  rowList: {
-    paddingHorizontal: Spacing.screen,
-    gap: CARD_GAP,
+  shelfHeading: {
+    marginHorizontal: Spacing.screen,
+    marginBottom: Spacing.xs,
+    color: Palette.text,
+    fontSize: FontSize.h1,
+    fontWeight: FontWeight.bold,
+    lineHeight: LineHeight.h1,
   },
-  rowColumn: {
-    gap: ROW_LINE_GAP,
+  shelf: {
+    marginHorizontal: Spacing.screen,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
   },
+  storyItem: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.lg,
+    paddingVertical: Spacing.md,
+  },
+  halfItem: { width: '48%' },
+  storyDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Palette.borderStrong },
+  smallCover: { width: 78 },
+  storyInfo: { flex: 1, gap: Spacing.xs },
+  storyName: { fontSize: 18, lineHeight: 24, fontWeight: FontWeight.bold, color: Palette.text },
+  storyMeta: { fontSize: FontSize.caption, lineHeight: LineHeight.caption, color: Palette.muted },
+  more: {
+    flexDirection: 'row',
+    alignSelf: 'center',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.lg,
+    minHeight: 48,
+  },
+  moreLabel: { color: Palette.accentDeep, fontSize: FontSize.small, fontWeight: FontWeight.semibold },
 
   // --- Hero màn rộng ---
   heroWide: {
@@ -1450,6 +1511,7 @@ const styles = StyleSheet.create({
 
   // --- Hero ---
   hero: {
+    justifyContent: 'flex-end',
     width: '100%',
     backgroundColor: Palette.surfaceAlt,
     overflow: 'hidden',
@@ -1482,10 +1544,11 @@ const styles = StyleSheet.create({
     left: Spacing.screen,
   },
   heroContent: {
-    position: 'absolute',
-    left: Spacing.screen,
-    right: Spacing.screen,
-    bottom: Spacing.lg,
+    marginTop: 138,
+    marginHorizontal: Spacing.screen,
+    padding: Spacing.lg,
+    borderRadius: Radius.card,
+    backgroundColor: withAlpha(Palette.surface, 0.96),
     gap: Spacing.sm,
   },
   chipRow: {
@@ -1526,6 +1589,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   heroActions: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm + 2,
@@ -1537,11 +1601,12 @@ const styles = StyleSheet.create({
     ...Shadow.float,
   },
   primaryFill: {
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm - 2,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.md - 1,
   },
   primaryText: {
@@ -1550,6 +1615,7 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.bold,
   },
   ghostBtn: {
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1751,11 +1817,5 @@ const styles = StyleSheet.create({
   skelHeader: {
     paddingHorizontal: Spacing.screen,
     marginBottom: Spacing.md,
-  },
-  skelRow: {
-    flexDirection: 'row',
-    gap: CARD_GAP,
-    paddingHorizontal: Spacing.screen,
-    overflow: 'hidden',
   },
 });

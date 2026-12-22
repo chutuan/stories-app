@@ -1,3 +1,4 @@
+import { VipCard } from '@/store/vip';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -26,7 +27,7 @@ import {
   Typography,
 } from '@/constants/theme';
 import { AboutLinks } from '@/components/about-links';
-import { showRewarded } from '@/lib/ads';
+import { useAdsAllowed, showRewarded } from '@/lib/ads';
 import { formatCoins, plural } from '@/lib/format';
 import { CONTENT_MAX_WIDTH, useResponsive } from '@/lib/responsive';
 import { AD_REWARD, READING_MILESTONES, useRewards } from '@/store/rewards';
@@ -209,7 +210,7 @@ function RewardsContent() {
   const { coins } = useWallet();
   const {
     ready,
-    readingMinutes,
+    streak, readingMinutes,
     readingClaimed,
     claimableReading,
     nextReading,
@@ -358,7 +359,7 @@ function RewardsContent() {
 
   /* --- Xem quảng cáo (không giới hạn) --- */
   const chaptersPerAd = Math.floor(AD_REWARD / COIN_PER_CHAPTER);
-  const adsCard = (
+  const adsCard = !useAdsAllowed() ? null : (
     <View style={styles.card}>
       <View style={styles.cardHead}>
         <View style={[styles.cardIcon, { backgroundColor: Palette.coinDim }]}>
@@ -452,6 +453,7 @@ function RewardsContent() {
         </View>
       ) : null}
 
+      <Text style={styles.adHint}>Reading streak · {streak} days. Claim daily for up to 7 extra coins.</Text>
       {split ? (
         // Màn rộng (iPad dọc 12,9"/13", iPad xoay ngang): hai cột thẻ thay vì một cột dài
         // 720pt giữa màn, trang ngắn lại còn non nửa.
@@ -460,6 +462,7 @@ function RewardsContent() {
             {milestonesCard}
           </View>
           <View style={styles.splitCol}>
+            <VipCard />
             {adsCard}
             {/* Link quyền riêng tư / điều khoản / liên hệ — Guideline 5.1.1(i). */}
             <AboutLinks />
@@ -467,6 +470,7 @@ function RewardsContent() {
         </View>
       ) : (
         <>
+          <VipCard />
           {milestonesCard}
           {adsCard}
           {/* Link quyền riêng tư / điều khoản / liên hệ — Guideline 5.1.1(i). */}

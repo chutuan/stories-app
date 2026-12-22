@@ -88,6 +88,8 @@ export function dayKey(date: Date = new Date()): string {
 interface RewardsState {
   /** ngày của số liệu trong ngày ('YYYY-MM-DD') */
   day: string;
+  streak?: number;
+  lastClaim?: string;
   /** số giây đã đọc trong ngày */
   readingSeconds: number;
   /** các mốc phút đã nhận thưởng trong ngày */
@@ -141,6 +143,8 @@ function parseState(raw: string | null, now: Date): RewardsState | null {
     if (!data || typeof data !== 'object' || data.version !== STATE_VERSION) return null;
     const base = emptyState(now);
     return {
+      streak: Number.isInteger(data.streak) ? data.streak : 0,
+      lastClaim: typeof data.lastClaim === 'string' ? data.lastClaim : undefined,
       day: typeof data.day === 'string' ? data.day : base.day,
       readingSeconds:
         typeof data.readingSeconds === 'number' && Number.isFinite(data.readingSeconds)
@@ -177,6 +181,7 @@ export interface RewardsContextValue {
   ready: boolean;
   /** khoá ngày hôm nay */
   today: string;
+  streak: number;
 
   /** số phút đã đọc trong ngày */
   readingMinutes: number;
@@ -321,10 +326,15 @@ export function RewardsProvider({ children }: { children: React.ReactNode }) {
         setDayStamp(day);
         return 0;
       }
-      setState({ ...current, readingClaimed: [...current.readingClaimed, milestone.minutes] });
+      const yesterday = new Date(now);
+      yesterday.setDate(yesterday.getDate()-1);
+      const first = current.lastClaim !== day;
+      const streak = first ? (current.lastClaim === dayKey(yesterday) ? (current.streak ?? 0) + 1 : 1) : current.streak ?? 1;
+      const bonus = first ? Math.min(7, streak-1) : 0;
+      setState({ ...current, streak, lastClaim:day, readingClaimed: [...current.readingClaimed, milestone.minutes] });
       setDayStamp(day);
-      addCoins(milestone.coins);
-      return milestone.coins;
+      addCoins(milestone.coins + bonus);
+      return milestone.coins + bonus;
     },
     [addCoins],
   );
@@ -407,6 +417,7 @@ export function RewardsProvider({ children }: { children: React.ReactNode }) {
     () => ({
       ready,
       today,
+      streak: state.streak ?? 0,
       readingMinutes,
       addReadingMinutes,
       readingClaimed: state.readingClaimed,
@@ -425,6 +436,7 @@ export function RewardsProvider({ children }: { children: React.ReactNode }) {
       today,
       readingMinutes,
       addReadingMinutes,
+      state.streak,
       state.readingClaimed,
       state.adsWatched,
       state.adsCoins,

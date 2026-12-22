@@ -1,3 +1,4 @@
+import { VipOffer } from '@/store/vip';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -157,6 +158,7 @@ export default function SavedScreen() {
           ) : null}
         </View>
         <Text style={styles.subheading}>{subtitle}</Text>
+        <VipOffer placement="library" />
         <View style={styles.tabs} accessibilityRole="tablist">
           <Chip
             label="Saved"

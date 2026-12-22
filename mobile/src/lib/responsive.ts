@@ -24,10 +24,6 @@ const WIDE_GAP = 16;
 /** Ô lưới truyện hẹp nhất cho phép trên màn rộng; iPhone giữ 2 cột như cũ. */
 const GRID_CELL_MIN = 150;
 const GRID_MAX_COLUMNS = 7;
-/** Card trong hàng cuộn ngang: iPhone 140 (Layout.cardWidthLarge). Màn rộng: chia đều bề
- *  ngang thành các cột ≥ 160pt để hàng lấp kín màn, không hở một khoảng bên phải. */
-const ROW_CARD_PHONE = 140;
-const ROW_CARD_WIDE_MIN = 160;
 
 export interface ResponsiveLayout {
   width: number;
@@ -42,8 +38,6 @@ export interface ResponsiveLayout {
   columns: number;
   /** bề rộng 1 ô lưới truyện */
   cellWidth: number;
-  /** bề rộng card trong hàng cuộn ngang */
-  rowCardWidth: number;
   /** lề trái/phải để cột nội dung rộng tối đa CONTENT_MAX_WIDTH nằm giữa màn */
   contentInset: number;
   /** left/right cho bottom sheet `position: absolute` để rộng tối đa SHEET_MAX_WIDTH, nằm giữa */
@@ -71,7 +65,6 @@ export function useResponsive(): ResponsiveLayout {
       width,
       height,
       ...grid,
-      rowCardWidth: grid.wide ? gridFor(width, ROW_CARD_WIDE_MIN).cellWidth : ROW_CARD_PHONE,
       contentInset: Math.max(Spacing.screen, Math.round((width - CONTENT_MAX_WIDTH) / 2)),
       sheetInset: Math.max(0, Math.round((width - SHEET_MAX_WIDTH) / 2)),
     };

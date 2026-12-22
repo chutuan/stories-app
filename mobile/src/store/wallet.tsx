@@ -1,3 +1,4 @@
+import { useVip } from '@/store/vip';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -148,9 +149,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     [persistCoins],
   );
 
+  const {active:vip} = useVip();
   const isUnlocked = useCallback(
-    (storyId: number | string, number: number | string) => unlocked.includes(unlockKey(storyId, number)),
-    [unlocked],
+    (storyId: number | string, number: number | string) => vip || unlocked.includes(unlockKey(storyId, number)),
+    [unlocked,vip],
   );
 
   const unlock = useCallback(

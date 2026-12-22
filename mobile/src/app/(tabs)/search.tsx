@@ -61,20 +61,24 @@ export default function SearchScreen() {
       .catch(() => {});
   }, []);
 
-  const search = useCallback(async (searchText: string, category: string | null) => {
+  const [filters, setFilters] = useState<Record<string, boolean>>({});
+  const nextPage = useRef<number | null>(null);
+  const search = useCallback(async (searchText: string, category: string | null, page = 1) => {
     // tăng bộ đếm NGOÀI thân render (trong callback) — hợp lệ với React Compiler
     const id = requestId.current + 1;
     requestId.current = id;
 
+    nextPage.current = null;
     setLoading(true);
     setError(null);
     try {
       const res = await getStories({
-        search: searchText || undefined,
+        ...filters, page, search: searchText || undefined,
         category: category || undefined,
       });
       if (requestId.current !== id) return; // đã có lần tìm mới hơn
-      setResults(res.data);
+      nextPage.current = res.current_page < res.last_page ? page + 1 : null;
+      setResults(old => page === 1 ? res.data : [...old, ...res.data.filter(item => !old.some(x => x.id === item.id))]);
     } catch {
       if (requestId.current !== id) return;
       setError('Could not reach the server. Check your connection and try again.');
@@ -82,10 +86,12 @@ export default function SearchScreen() {
     } finally {
       if (requestId.current === id) setLoading(false);
     }
-  }, []);
+  }, [filters]);
 
   // Tìm kiếm khi query (debounce) hoặc category đổi
   useEffect(() => {
+    nextPage.current = null;
+    requestId.current++;
     const t = setTimeout(() => {
       search(query, activeCategory);
     }, DEBOUNCE_MS);
@@ -97,11 +103,12 @@ export default function SearchScreen() {
   }, []);
 
   const clearFilters = useCallback(() => {
+    setFilters({});
     setQuery('');
     setActiveCategory(null);
   }, []);
 
-  const hasFilter = query.trim().length > 0 || activeCategory !== null;
+  const hasFilter = Object.values(filters).some(Boolean) || query.trim().length > 0 || activeCategory !== null;
   const showSkeleton = loading && results.length === 0;
 
   return (
@@ -148,7 +155,7 @@ export default function SearchScreen() {
             accessibilityRole="button"
             accessibilityLabel="Clear search"
             style={({ pressed }) => (pressed ? styles.pressed : undefined)}>
-            <Ionicons name="close-circle" size={19} color={Palette.faint} />
+            <Ionicons name="close-circle" size={26} color={Palette.faint} />
           </Pressable>
         ) : null}
       </Pressable>
@@ -163,13 +170,19 @@ export default function SearchScreen() {
         style={styles.chipsRow}
         contentContainerStyle={styles.chipsList}
         ListHeaderComponent={
+          <View style={{flexDirection:'row'}}>
           <Chip
             label="All"
             icon="apps-outline"
-            selected={activeCategory === null}
-            onPress={() => setActiveCategory(null)}
+            selected={!hasFilter}
+            onPress={clearFilters}
             style={[styles.chip, activeCategory !== null && styles.chipIdle]}
           />
+          {Object.entries({free:'Free', completed:'Completed', audio:'Audio'}).map(([key,label]) => (
+            <Chip key={key} label={label} selected={!!filters[key]} style={styles.chip}
+              onPress={() => setFilters(old => ({...old, [key]: !old[key]}))} />
+          ))}
+          </View>
         }
         renderItem={({ item }) => {
           const active = item.slug === activeCategory;
@@ -218,6 +231,10 @@ export default function SearchScreen() {
       ) : (
         <FlatList
           data={results}
+          onEndReachedThreshold={0.4}
+          onEndReached={() => {
+            if (!loading && nextPage.current) search(query, activeCategory, nextPage.current);
+          }}
           keyExtractor={(item) => String(item.id)}
           // FlatList không đổi numColumns tại chỗ được: xoay máy / kéo cửa sổ thì dựng lại.
           key={`grid-${columns}`}
@@ -269,7 +286,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     marginHorizontal: Spacing.screen,
     paddingHorizontal: Spacing.lg,
-    height: 50,
+    minHeight: 54,
     backgroundColor: Palette.surfaceAlt,
     borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
@@ -283,7 +300,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    height: '100%',
+    minHeight: 52,
     paddingVertical: 0,
     color: Palette.text,
     fontSize: FontSize.body,

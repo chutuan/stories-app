@@ -61,6 +61,13 @@ Route::view('/chibi-pet-quest', 'public.chibi-pet-quest.support')->name('public.
 Route::view('/chibi-pet-quest/privacy', 'public.chibi-pet-quest.privacy')->name('public.chibi-pet-quest.privacy');
 // Midnight Post Office: game iPhone + Android khác của cùng người phát hành. App Store Connect,
 // Google Play, thông điệp đồng ý AdMob và màn Cài đặt trong game trỏ về hai trang này, nên đừng đổi đường dẫn.
+// Sushi Conveyor keeps its public prefix configurable until launch.
+$sushiPrefix = trim(config('app.sushi_prefix', ''), '/');
+if ($sushiPrefix !== '') {
+    Route::view('/'.$sushiPrefix, 'public.sushi-conveyor.support')->name('public.sushi-conveyor');
+    Route::view('/'.$sushiPrefix.'/privacy', 'public.sushi-conveyor.privacy')->name('public.sushi-conveyor.privacy');
+}
+
 Route::view('/midnight-post-office', 'public.midnight-post-office.support')->name('public.midnight-post-office');
 Route::view('/midnight-post-office/privacy', 'public.midnight-post-office.privacy')->name('public.midnight-post-office.privacy');
 // Stranger Find: app iPhone khác của cùng người phát hành (tìm người quanh đây, chat). App Store

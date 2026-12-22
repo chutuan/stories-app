@@ -33,6 +33,14 @@ class StoryController extends Controller
             $query->where('status', $status);
         }
 
+        if ($request->boolean('audio')) {
+            $query->whereHas('chapters', fn ($q) => $q->whereNotNull('audio_path')->where('audio_path', '!=', ''));
+        }
+
+        if ($minimum = max(0, $request->integer('min_chapters'))) {
+            $query->has('chapters', '>=', $minimum);
+        }
+
         if ($categorySlug = $request->query('category')) {
             $query->whereHas('categories', function ($q) use ($categorySlug) {
                 $q->where('slug', $categorySlug);

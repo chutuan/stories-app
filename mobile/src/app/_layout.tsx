@@ -1,3 +1,5 @@
+import { PlaybackProvider } from '@/store/playback';
+import { VipProvider } from '@/store/vip';
 import { Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -51,7 +53,7 @@ export default function RootLayout() {
         {/* Cấu hình từ admin (GET /api/config). Nằm ngoài cùng vì không phụ thuộc ví
             hay sổ phần thưởng; có sẵn mặc định nên không chặn lần render đầu. */}
         <ConfigProvider>
-          <WalletProvider>
+          <VipProvider><WalletProvider>
             {/* Lịch sử đọc (chỉ lưu trên máy). Ghi từ màn đọc và màn nghe, đọc ở tab Library. */}
             <HistoryProvider>
               {/* Sổ cái nhiệm vụ hằng ngày phải nằm ở GỐC. Quảng cáo thưởng xuất hiện ở
@@ -61,7 +63,7 @@ export default function RootLayout() {
               <RewardsProvider>
                 <NotificationsProvider>
                   {/* Audio mở bằng quảng cáo, 24 giờ mỗi chương — màn nghe và mục lục của nó đọc chung. */}
-                  <AudioUnlocksProvider>
+                  <AudioUnlocksProvider><PlaybackProvider>
                     {/* Giao diện SÁNG -> nội dung status bar phải TỐI */}
                     <StatusBar style="dark" />
                     <Stack
@@ -99,11 +101,11 @@ export default function RootLayout() {
                     {/* "Đọc tiếp" khi mở app và lời mời bật thông báo — bảng trượt nằm trên mọi màn. */}
                     <AppOpenPrompts />
                     <ScreenTracker />
-                  </AudioUnlocksProvider>
+                  </PlaybackProvider></AudioUnlocksProvider>
                 </NotificationsProvider>
               </RewardsProvider>
             </HistoryProvider>
-          </WalletProvider>
+          </WalletProvider></VipProvider>
         </ConfigProvider>
       </WindowControlsSafeArea>
     </SafeAreaProvider>

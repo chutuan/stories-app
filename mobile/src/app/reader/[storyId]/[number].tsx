@@ -1,10 +1,13 @@
+import { VipOffer } from '@/store/vip';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   PixelRatio,
   Pressable,
   ScrollView,
@@ -15,6 +18,7 @@ import {
 import type { TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ReadingSuggestions } from '@/components/reading-suggestions';
 import { ChapterReaction } from '@/components/chapter-reaction';
 import { EmptyState } from '@/components/empty-state';
 import { ReaderSettingsSheet } from '@/components/reader-settings-sheet';
@@ -31,9 +35,9 @@ import {
   Shadow,
   Spacing,
 } from '@/constants/theme';
-import { BannerAd, InlineAd, showRewarded } from '@/lib/ads';
+import { useAdsAllowed, BannerAd, InlineAd, showRewarded } from '@/lib/ads';
 import { logEvent } from '@/lib/analytics';
-import { API_URL, ApiError, getStory, type Chapter } from '@/lib/api';
+import { request, ApiError, getStory, type CategoryRef, type Chapter } from '@/lib/api';
 import { formatCoins, plural } from '@/lib/format';
 import { maybeAskForReview, noteChapterRead } from '@/lib/review-prompt';
 import { SHEET_MAX_WIDTH, useResponsive } from '@/lib/responsive';
@@ -51,7 +55,12 @@ import { COIN_PER_CHAPTER, useWallet } from '@/store/wallet';
  * Thông tin truyện — chỉ gọi API 1 lần cho mỗi truyện trong 1 phiên. Dùng cho chỉ báo
  * "Chương x/y" ở thanh dưới và cho bìa trong lịch sử đọc. Không có cũng không sao.
  */
-const storyMetaCache = new Map<string, { chaptersCount: number; thumbnailUrl: string | null }>();
+const storyMetaCache = new Map<string, {
+  chaptersCount: number;
+  thumbnailUrl: string | null;
+  genre?: CategoryRef;
+  titles: Map<number, string>;
+}>();
 
 /** Ô trong thân chương phải ra khỏi màn hình thêm chừng này (pt) thì banner trên mới gắn lại. */
 const MID_AD_SLACK = 80;
@@ -111,13 +120,16 @@ async function fetchChapter(
   storyId: string | number,
   number: string | number,
 ): Promise<ChapterWithAudio> {
-  const res = await fetch(`${API_URL}/stories/${storyId}/chapters/${number}`, {
-    headers: { Accept: 'application/json' },
-  });
-  if (!res.ok) {
-    throw new ApiError(res.status, `/stories/${storyId}/chapters/${number}`);
+  const path = `/stories/${storyId}/chapters/${number}`;
+  try {
+    return await request<ChapterWithAudio>(path);
+  } catch (error) {
+    if (error instanceof ApiError && error.status < 500) throw error;
+    const saved = await AsyncStorage.getItem('offline:' + path);
+    if (!saved) throw error;
+    return JSON.parse(saved);
   }
-  return (await res.json()) as ChapterWithAudio;
+
 }
 
 /** Tách nội dung chương thành từng đoạn để giãn dòng đều, dễ đọc. */
@@ -153,7 +165,9 @@ export default function ReaderRoute() {
 }
 
 function ReaderScreen() {
-  const { storyId, number } = useLocalSearchParams<{ storyId: string; number: string }>();
+  const adsAllowed = useAdsAllowed();
+  const { storyId, number, continuous } = useLocalSearchParams<{ storyId: string; number: string; continuous?:string }>();
+  const [flow,setFlow]=useState(continuous === '1');
   const insets = useSafeAreaInsets();
   const { width } = useResponsive();
   const router = useRouter();
@@ -285,7 +299,12 @@ function ReaderScreen() {
     let alive = true;
     getStory(key)
       .then((story) => {
-        const meta = { chaptersCount: story.chapters_count, thumbnailUrl: story.thumbnail_url };
+        const meta = {
+          chaptersCount: story.chapters_count,
+          thumbnailUrl: story.thumbnail_url,
+          genre: story.categories[0],
+          titles: new Map((story.chapters ?? []).map((item) => [item.number, item.title])),
+        };
         storyMetaCache.set(key, meta);
         if (alive) setStoryMeta(meta);
       })
@@ -302,19 +321,83 @@ function ReaderScreen() {
     };
   }, [storyId, gone, removeHistory]);
 
-  // Đổi chương thì đưa nội dung về đầu trang
+  const positionKey = `read:${storyId}:${chapterNumber}`;
+  const restored = useRef('');
+  const [marks, setMarks] = useState<number[]>([]);
+  const markKey = 'marks:' + positionKey;
   useEffect(() => {
-    if (chapter) scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [chapter]);
-
+    let active = true;
+    AsyncStorage.getItem(markKey).then(raw => {
+      const saved = JSON.parse(raw ?? '[]');
+      if (active) setMarks(Array.isArray(saved) ? saved : []);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [markKey]);
+  const toggleMark = useCallback((index: number) => {
+    const next = marks.includes(index) ? marks.filter(i => i !== index) : [...marks, index];
+    setMarks(next);
+    AsyncStorage.setItem(markKey, JSON.stringify(next)).catch(() => setMarks(marks));
+  }, [marks, markKey]);
+  const [speed, setSpeed] = useState(0);
+  const [savedKey, setSavedKey] = useState('');
+  const [minutes, setMinutes] = useState<number | null>(null);
+  const lastWrite = useRef(0);
+  const focused = useIsFocused();
   const unlockedLocal = isUnlocked(storyId, chapterNumber);
   const canRead = chapter ? chapter.is_free || unlockedLocal : false;
+  const [laidOut, setLaidOut] = useState('');
+  const [reached, setReached] = useState('');
+  const readingMinutes = useMemo(
+    () => chapter && canRead ? chapter.content.trim().split(/\s+/).length / 220 : 0,
+    [chapter, canRead],
+  );
 
+  // Không đọc/ghi vị trí ở màn khóa hoặc khi ScrollView chưa có nội dung.
+  useEffect(() => {
+    if (!canRead || loading || laidOut !== positionKey) return;
+    let active = true;
+    restored.current = '';
+    const save = () => {
+      if (restored.current !== positionKey) return;
+      AsyncStorage.setItem(positionKey, String(Math.max(0, scrollY.current))).catch(() => {});
+    };
+    AsyncStorage.getItem(positionKey).catch(() => null).then((value) => {
+      if (!active || restored.current === positionKey) return;
+      const y = Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0;
+      scrollY.current = y;
+      restored.current = positionKey;
+      if (y) scrollRef.current?.scrollTo({ y, animated: false });
+    });
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') save();
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+      save();
+      restored.current = '';
+    };
+  }, [canRead, loading, laidOut, positionKey]);
+
+  useEffect(() => {
+    if (!speed || !focused || settingsOpen || !canRead) return;
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active' && restored.current === positionKey) {
+        scrollRef.current?.scrollTo({ y: scrollY.current + speed, animated: false });
+      }
+    }, 50);
+    return () => clearInterval(timer);
+  }, [speed, focused, settingsOpen, canRead, positionKey]);
+
+  const reviewCheckedRef = useRef<string | null>(null);
   // Lịch sử đọc: chỉ ghi khi chương ĐỌC ĐƯỢC đã hiện ra (không ghi màn khoá). Chạy lại
   // khi bìa/số chương tải xong để điền vào dòng lịch sử; ghi lặp cùng chương chỉ cập nhật.
   useEffect(() => {
-    if (!chapter || !canRead) return;
+    if (!chapter || !canRead || !focused || loading) return;
+    const completed = reviewCheckedRef.current === `${chapter.story.id}:${chapter.number}`;
     recordHistory({
+      completed,
+      nextAfterRead: chapter.next,
       storyId: chapter.story.id,
       title: chapter.story.title,
       thumbnailUrl: storyMeta?.thumbnailUrl ?? null,
@@ -322,10 +405,16 @@ function ReaderScreen() {
       chapterTitle: chapter.title,
       chaptersCount: storyMeta?.chaptersCount ?? null,
     });
-  }, [chapter, canRead, storyMeta, recordHistory]);
+  }, [chapter, canRead, focused, loading, storyMeta, recordHistory]);
 
   // Google Analytics: MỘT sự kiện cho mỗi chương đọc được. Không gộp vào effect trên vì effect
   // đó chạy lại khi bìa/số chương tải xong, sẽ đếm trùng.
+  useEffect(() => {
+    if (!chapter || canRead) return;
+    const params = {story_id: chapter.story.id, chapter: chapter.number};
+    logEvent('chapter_lock_view', params);
+    return () => logEvent('chapter_lock_exit', params);
+  }, [chapter, canRead]);
   const loggedChapterRef = useRef<string | null>(null);
   useEffect(() => {
     if (!chapter || !canRead) return;
@@ -333,6 +422,7 @@ function ReaderScreen() {
     if (loggedChapterRef.current === key) return;
     loggedChapterRef.current = key;
     logEvent('read_chapter', { story_id: chapter.story.id, chapter: chapter.number });
+    logEvent('chapter_access', {story_id: chapter.story.id, chapter: chapter.number});
     noteChapterRead(chapter.story.id, chapter.number);
   }, [chapter, canRead]);
 
@@ -341,17 +431,22 @@ function ReaderScreen() {
    * lọt vào màn hình. `endMarkY` gắn số chương như midAdBoxes để không dùng số đo của chương trước.
    */
   const endMarkY = useRef<{ chapter: number; y: number }>({ chapter: -1, y: 0 });
-  const reviewCheckedRef = useRef<string | null>(null);
   const checkReachedEnd = useCallback(() => {
-    if (!chapter || !canRead) return;
+    if (!chapter || !canRead || !focused) return;
     const { chapter: measured, y } = endMarkY.current;
     if (measured !== chapter.number || viewportH.current <= 0) return;
     if (scrollY.current + viewportH.current < y) return;
     const key = `${chapter.story.id}:${chapter.number}`;
     if (reviewCheckedRef.current === key) return;
     reviewCheckedRef.current = key;
+    setReached(key);
+    setSpeed(0);
+    logEvent('chapter_end_visible', { story_id: chapter.story.id, chapter: chapter.number });
+    recordHistory({storyId: chapter.story.id, title: chapter.story.title, chapter: chapter.number,
+      chapterTitle: chapter.title, thumbnailUrl: storyMeta?.thumbnailUrl ?? null,
+      chaptersCount: totalChapters ?? null, completed: true, nextAfterRead: chapter.next});
     maybeAskForReview(totalChapters != null && chapter.number >= totalChapters);
-  }, [chapter, canRead, totalChapters]);
+  }, [chapter, canRead, focused, totalChapters, recordHistory, storyMeta]);
 
   const notify = useCallback(
     (text: string, ok: boolean) => {
@@ -366,7 +461,7 @@ function ReaderScreen() {
     if (spendCoins(COIN_PER_CHAPTER)) {
       unlock(storyId, chapterNumber);
     } else {
-      notify('Not enough coins. Watch an ad to get more coins.', false);
+      notify('Not enough coins. Earn more by reading.', false);
     }
   }, [spendCoins, unlock, notify, storyId, chapterNumber]);
 
@@ -433,9 +528,9 @@ function ReaderScreen() {
       if (target == null) return;
       // `dir` để app/_layout.tsx chọn chiều trượt: lùi chương thì vào từ trái.
       const dir = chapter && target < chapter.number ? 'prev' : 'next';
-      router.replace(`/reader/${storyId}/${target}?dir=${dir}`);
+      router.replace(`/reader/${storyId}/${target}?dir=${dir}&continuous=${flow ? 1 : 0}`);
     },
-    [router, storyId, chapter],
+    [router, storyId, chapter, flow],
   );
 
   const hasAudio = chapter?.audio_url != null;
@@ -444,7 +539,7 @@ function ReaderScreen() {
     // Màn nghe do route riêng đảm nhiệm; ép kiểu vì bảng route sinh tự động
     // chỉ được cập nhật sau khi file /audio/... tồn tại trên đĩa.
     // Nút LUÔN bật, kể cả chương chưa có MP3 (Tuấn yêu cầu 10/11/2026): màn nghe ghi lượt
-    // bấm lên server rồi tự báo "Audio is currently unavailable" hoặc mời xem quảng cáo.
+    // bấm lên server rồi tự báo chương chưa có audio hoặc mời xem quảng cáo.
     router.push(`/audio/${storyId}/${chapterNumber}` as Href);
   }, [router, storyId, chapterNumber]);
 
@@ -454,7 +549,7 @@ function ReaderScreen() {
   );
 
   // Ô quảng cáo trong thân chương — xem inContentAdSlots.
-  const adSlots = useMemo(() => inContentAdSlots(paragraphs), [paragraphs]);
+  const adSlots = useMemo(() => adsAllowed ? inContentAdSlots(paragraphs) : [], [paragraphs, adsAllowed]);
 
   const storyTitle = chapter?.story.title ?? null;
   const missingCoins = Math.max(0, COIN_PER_CHAPTER - coins);
@@ -464,7 +559,7 @@ function ReaderScreen() {
 
   const banner = activeMessage
     ? { text: activeMessage.text, ok: activeMessage.ok }
-    : notEnough
+    : notEnough && adsAllowed
       ? {
           // PHẢI nêu cả đường miễn phí, không chỉ quảng cáo: khi AdMob không có hàng,
           // chỉ nhắc "Watch an ad" là dẫn người dùng vào đúng cánh cửa đang đóng. Đó là
@@ -504,12 +599,12 @@ function ReaderScreen() {
       {/* Banner AdMob — BẮT BUỘC nằm trên cùng màn hình */}
       <View style={[styles.adSlot, { paddingTop: insets.top }]}>
         <View
-          style={{ minHeight: bannerHeight }}
+          style={{ minHeight: adsAllowed ? bannerHeight : 0 }}
           onLayout={
-            topBannerHidden ? undefined : (e) => setBannerHeight(e.nativeEvent.layout.height)
+            !adsAllowed || topBannerHidden ? undefined : (e) => setBannerHeight(e.nativeEvent.layout.height)
           }
         >
-          {topBannerHidden ? null : <BannerAd />}
+          {!adsAllowed || topBannerHidden ? null : <BannerAd />}
         </View>
       </View>
 
@@ -563,7 +658,7 @@ function ReaderScreen() {
             pressed && styles.pressed,
           ]}
         >
-          <Ionicons name="headset" size={18} color={Palette.onAccent} />
+          <Ionicons name="headset" size={23} color={Palette.onAccent} />
         </Pressable>
       </View>
 
@@ -605,14 +700,34 @@ function ReaderScreen() {
           style={[styles.flex, { backgroundColor: rt.bg }]}
           contentContainerStyle={[styles.readerContent, { maxWidth: columnWidth }]}
           showsVerticalScrollIndicator={false}
+          onScrollEndDrag={e=>{
+            const {contentOffset,layoutMeasurement,contentSize}=e.nativeEvent;
+            if(flow && chapter.next != null && contentOffset.y+layoutMeasurement.height>=contentSize.height-2) goTo(chapter.next);
+          }}
+          onContentSizeChange={(_, height) => {
+            if (height > 0) setLaidOut(positionKey);
+          }}
+          onScrollBeginDrag={(e) => {
+            restored.current = positionKey;
+            scrollY.current = e.nativeEvent.contentOffset.y;
+            setSpeed(0);
+          }}
           scrollEventThrottle={32}
           onLayout={(e) => {
             viewportH.current = e.nativeEvent.layout.height;
             syncTopBanner();
+            checkReachedEnd();
           }}
           onScroll={(e) => {
-            scrollY.current = e.nativeEvent.contentOffset.y;
+            scrollY.current = Math.max(0, e.nativeEvent.contentOffset.y);
             viewportH.current = e.nativeEvent.layoutMeasurement.height;
+            const remaining = Math.max(0, e.nativeEvent.contentSize.height - viewportH.current - scrollY.current);
+            if (restored.current === positionKey && Date.now() - lastWrite.current > 1000) {
+              lastWrite.current = Date.now();
+              AsyncStorage.setItem(positionKey, String(scrollY.current)).catch(() => {});
+              setMinutes(Math.ceil(readingMinutes * remaining / Math.max(1, e.nativeEvent.contentSize.height)));
+            }
+            if (remaining < 1) setSpeed(0);
             syncTopBanner();
             checkReachedEnd();
           }}
@@ -648,8 +763,19 @@ function ReaderScreen() {
             />
           </View>
 
+          <View style={{flexDirection:'row', flexWrap:'wrap', gap:16, paddingVertical:14}}>
+            <Text accessibilityRole="button" style={{color:rt.text}} onPress={()=>setFlow(v=>!v)}>Auto next · {flow?'On':'Off'}</Text>
+            <Text style={{color:rt.faint}}>{minutes ?? Math.ceil(readingMinutes)} min left</Text>
+            <Text accessibilityRole="button" style={{color:rt.text}} onPress={() => setSpeed(v => (v + 1) % 4)}>Auto scroll · {speed || 'Off'}</Text>
+            <Text accessibilityRole="button" style={{color:rt.text}} onPress={() => {
+              AsyncStorage.setItem(`offline:/stories/${storyId}/chapters/${chapterNumber}`, JSON.stringify(chapter))
+                .then(() => setSavedKey(positionKey)).catch(() => notify('Unable to save chapter', false));
+            }}>{savedKey === positionKey ? 'Saved offline' : 'Save offline'}</Text>
+          </View>
           {/* Nội dung */}
           <ChapterBody
+            marks={marks}
+            toggleMark={toggleMark}
             paragraphs={paragraphs}
             textStyle={bodyTextStyle}
             adSlots={adSlots}
@@ -675,6 +801,36 @@ function ReaderScreen() {
             <View style={[styles.endLine, { backgroundColor: rt.border }]} />
           </View>
 
+          {chapter.next != null ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                logEvent('next_chapter_tap', { placement: 'chapter_end' });
+                goTo(chapter.next);
+              }}
+              style={({ pressed }) => [
+                styles.nextCard, { backgroundColor: rt.surface, borderColor: rt.border },
+                pressed && styles.pressed,
+              ]}>
+              <View style={styles.flex}>
+                <Text style={[styles.nextLabel, { color: tint(rt, 'accent') }]}>
+                  Next · Chapter {chapter.next}
+                </Text>
+                {!!storyMeta?.titles.get(chapter.next) && (
+                  <Text style={[styles.nextName, { color: rt.text }]}>
+                    {storyMeta.titles.get(chapter.next)}
+                  </Text>
+                )}
+                {chapter.next > chapter.story.free_chapters && !isUnlocked(storyId, chapter.next) && (
+                  <Text style={{ color: rt.muted, fontSize: FontSize.caption }}>Locked · {formatCoins(COIN_PER_CHAPTER)}</Text>
+                )}
+              </View>
+              <Ionicons name="chevron-forward" size={24} color={tint(rt, 'accent')} />
+            </Pressable>
+          ) : reached === `${chapter.story.id}:${chapter.number}` ? (
+            <ReadingSuggestions storyId={chapter.story.id} genre={storyMeta?.genre} rt={rt} />
+          ) : null}
+
           {/* Năm khuôn mặt chấm chương — giữ nguyên chiều cao sau khi bấm (ô quảng cáo ngay dưới). */}
           <ChapterReaction
             key={`react-${chapter.story.id}-${chapter.number}`}
@@ -684,7 +840,7 @@ function ReaderScreen() {
             rt={rt}
           />
 
-          <InlineAd key={`end-${chapterNumber}`} labelColor={rt.faint} />
+          {adsAllowed && <InlineAd key={`end-${chapterNumber}`} labelColor={rt.faint} />}
         </ScrollView>
       ) : (
         /* ---------------- MÀN KHÓA ---------------- */
@@ -719,8 +875,7 @@ function ReaderScreen() {
               {chapter.title}
             </Text>
             <Text style={styles.lockSubtitle}>
-              This chapter is locked. Unlock it once for {formatCoins(COIN_PER_CHAPTER)} and read it
-              forever.
+              Use {formatCoins(COIN_PER_CHAPTER)} to keep this chapter unlocked.
             </Text>
 
             {banner ? (
@@ -740,6 +895,8 @@ function ReaderScreen() {
                 </Text>
               </View>
             ) : null}
+
+            <VipOffer placement={notEnough ? 'coins' : 'chapter'} />
 
             <Pressable
               onPress={handleUnlock}
@@ -761,7 +918,7 @@ function ReaderScreen() {
               <Text style={styles.primaryBtnText}>Unlock · {formatCoins(COIN_PER_CHAPTER)}</Text>
             </Pressable>
 
-            <Pressable
+            {adsAllowed && <Pressable
               onPress={handleWatchAd}
               disabled={watchingAd || !rewardsReady}
               accessibilityRole="button"
@@ -781,7 +938,7 @@ function ReaderScreen() {
                   <Text style={styles.adBtnText}>{`Watch ad · +${formatCoins(AD_REWARD)}`}</Text>
                 </>
               )}
-            </Pressable>
+            </Pressable>}
 
             {/* Lối sang tab Phần thưởng. Màn khoá trước đây là ngõ cụt điều hướng:
                 xu kiếm được bằng mốc thời gian đọc phải BẤM TAY để
@@ -859,13 +1016,15 @@ function ReaderScreen() {
  * rớt khung hình, thấy rõ trên iPad (cột chữ rộng, nhiều dòng mỗi đoạn).
  */
 const ChapterBody = memo(function ChapterBody({
-  paragraphs,
+  marks, toggleMark, paragraphs,
   textStyle,
   adSlots,
   chapterNumber,
   labelColor,
   onMidAdFrame,
 }: {
+  marks: number[];
+  toggleMark: (index: number) => void;
   paragraphs: string[];
   textStyle: TextStyle;
   /** chỉ số đoạn có ô quảng cáo ngay sau — xem inContentAdSlots */
@@ -880,7 +1039,8 @@ const ChapterBody = memo(function ChapterBody({
         const slot = adSlots.indexOf(i);
         return (
           <Fragment key={i}>
-            <Text style={[styles.paragraph, textStyle]} selectable>
+            <Text onLongPress={() => toggleMark(i)} accessibilityHint="Long press to toggle highlight"
+              style={[styles.paragraph, textStyle, marks.includes(i) && {backgroundColor:'rgba(245,174,31,0.28)'}]} selectable>
               {text}
             </Text>
             {/* key theo số chương: sang chương mới thì ô được dựng lại và xin quảng cáo mới */}
@@ -955,7 +1115,7 @@ function NavButton({ label, direction, disabled, onPress }: NavButtonProps) {
         />
       ) : null}
       {!isNext ? <Ionicons name="chevron-back" size={16} color={color} /> : null}
-      <Text style={[styles.navText, { color }]} numberOfLines={1}>
+      <Text style={[styles.navText, { color }]}>
         {label}
       </Text>
       {isNext ? <Ionicons name="chevron-forward" size={16} color={color} /> : null}
@@ -1029,8 +1189,8 @@ const styles = StyleSheet.create({
     borderBottomColor: Palette.border,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1044,7 +1204,7 @@ const styles = StyleSheet.create({
   },
   aaLabel: {
     color: Palette.accentDeep,
-    fontSize: 14,
+    fontSize: 20,
     fontWeight: FontWeight.black,
   },
   headerCenter: {
@@ -1062,7 +1222,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     paddingHorizontal: Spacing.sm,
-    height: 26,
+    minHeight: 32,
     borderRadius: Radius.pill,
     backgroundColor: Palette.coinDim,
     borderWidth: StyleSheet.hairlineWidth,
@@ -1132,6 +1292,17 @@ const styles = StyleSheet.create({
     // Chiều cao lẻ nửa pixel buộc Yoga làm tròn LÊN, khung luôn dư ít nhất nửa pixel.
     paddingBottom: 0.5 / PixelRatio.get(),
   },
+  nextCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginTop: Spacing.lg,
+    padding: Spacing.lg,
+    borderRadius: Radius.card,
+    borderWidth: 1,
+  },
+  nextLabel: { fontSize: FontSize.body, fontWeight: FontWeight.bold },
+  nextName: { fontSize: FontSize.h2, lineHeight: LineHeight.h2, marginVertical: Spacing.xs },
   endMark: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1165,7 +1336,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.xs,
-    height: 46,
+    minHeight: 52,
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.md,
     overflow: 'hidden',
@@ -1179,10 +1350,13 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
   navText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: FontSize.small,
     fontWeight: FontWeight.bold,
   },
   progress: {
+    maxWidth: '34%',
     alignItems: 'center',
     justifyContent: 'center',
     minWidth: 58,
@@ -1284,7 +1458,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.sm,
     alignSelf: 'stretch',
-    height: 52,
+    minHeight: 54,
+    paddingVertical: Spacing.sm,
     borderRadius: Radius.md,
     overflow: 'hidden',
     marginTop: Spacing.xs,
@@ -1293,6 +1468,7 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
   primaryBtnText: {
+    flexShrink: 1,
     color: Palette.onAccent,
     fontSize: FontSize.body,
     fontWeight: FontWeight.black,
@@ -1303,7 +1479,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.sm,
     alignSelf: 'stretch',
-    height: 52,
+    minHeight: 54,
+    paddingVertical: Spacing.sm,
     borderRadius: Radius.md,
     backgroundColor: Palette.coinDim,
     borderWidth: 1.5,
@@ -1313,6 +1490,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   adBtnText: {
+    flexShrink: 1,
     color: Palette.coinDeep,
     fontSize: FontSize.body,
     fontWeight: FontWeight.black,
@@ -1320,6 +1498,7 @@ const styles = StyleSheet.create({
   // Nút phụ, cố tình nhạt hơn hai nút chính ở trên: đây là lối thoát, không phải
   // hành động được mời gọi.
   freeCoinsBtn: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1333,6 +1512,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   freeCoinsBtnText: {
+    flexShrink: 1,
     color: Palette.accentDeep,
     fontSize: FontSize.body,
     fontWeight: FontWeight.semibold,

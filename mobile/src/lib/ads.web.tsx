@@ -67,3 +67,6 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
   },
 });
+
+export function useAdsAllowed() { return true; }
+export function setAdsAllowed(_allowed: boolean) {}

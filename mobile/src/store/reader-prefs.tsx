@@ -29,11 +29,11 @@ import { ReaderSurfaces, type ReaderSurfaceKey } from '@/constants/theme';
 /** cỡ chữ nhỏ nhất */
 export const FONT_SIZE_MIN = 14;
 /** cỡ chữ lớn nhất */
-export const FONT_SIZE_MAX = 26;
+export const FONT_SIZE_MAX = 32;
 /** mỗi lần bấm Aa- / Aa+ đổi 1pt */
 export const FONT_SIZE_STEP = 1;
 /** iPad cầm xa mắt hơn iPhone nên chữ mặc định to hơn 2pt; người dùng chỉnh rồi thì theo lựa chọn đã lưu. */
-export const FONT_SIZE_DEFAULT = Platform.OS === 'ios' && Platform.isPad ? 19 : 17;
+export const FONT_SIZE_DEFAULT = Platform.OS === 'ios' && Platform.isPad ? 22 : 20;
 
 /** hệ số giãn dòng nhỏ nhất (dòng sát nhau) */
 export const LINE_HEIGHT_MIN = 1.4;

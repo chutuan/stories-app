@@ -1,3 +1,6 @@
+import { VipOffer } from '@/store/vip';
+import { usePlayback } from '@/store/playback';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 /**
  * MÀN NGHE SÁCH NÓI — route `/audio/[storyId]/[number]`
  *
@@ -11,8 +14,9 @@
  *
  * MỞ AUDIO BẰNG QUẢNG CÁO (Tuấn yêu cầu 10/11/2026): mọi chương, miễn phí hay trả xu, đều
  * phải xem một quảng cáo có thưởng mới nghe được; mỗi lượt mở đúng chương này trong 24 giờ
- * (store/audio-unlocks). Không có quảng cáo để chiếu thì báo "Audio is currently
- * unavailable. Please try again later." — KHÔNG cấp bù như màn khoá xu.
+ * (store/audio-unlocks). Không có quảng cáo để chiếu thì MỞ LUÔN chương đó 24 giờ (Tuấn chọn
+ * 22/12/2026): bản cũ báo "Audio is currently unavailable" và Apple từ chối 1.1.0 vì máy duyệt
+ * không có quảng cáo nên bấm Phát chỉ thấy lỗi (Guideline 2.1(a)).
  * Chương chưa có MP3 thì không chiếu quảng cáo (không có gì để thưởng).
  *
  * Mỗi lần màn này mở một chương do người dùng bấm (không tính tự chuyển chương) được báo
@@ -58,8 +62,8 @@ import {
   Spacing,
   withAlpha,
 } from '@/constants/theme';
-import { showRewarded } from '@/lib/ads';
-import { API_URL, recordAudioRequest } from '@/lib/api';
+import { useAdsAllowed, showRewarded } from '@/lib/ads';
+import { request as fetchJson, recordAudioRequest } from '@/lib/api';
 import { CONTENT_MAX_WIDTH, SHEET_MAX_WIDTH, useResponsive } from '@/lib/responsive';
 import { useAudioUnlocks } from '@/store/audio-unlocks';
 import { useHistory } from '@/store/history';
@@ -105,28 +109,26 @@ interface AudioStory {
 }
 
 /**
- * Phiên âm thanh: nghe được cả khi máy đang ở chế độ im lặng. KHÔNG bật
- * shouldPlayInBackground vì rời màn là dừng phát. Gọi lại sau mỗi lượt quảng cáo.
+ * Phiên âm thanh: nghe được cả khi máy đang ở chế độ im lặng và khi khoá màn hình.
+ * Nút điều khiển trên màn hình khoá chỉ hiện khi interruptionMode là 'doNotMix' (tài liệu
+ * expo-audio, setActiveForLockScreen). Gọi lại sau mỗi lượt quảng cáo.
  */
 function applyAudioMode(): void {
   setAudioModeAsync({
     playsInSilentMode: true,
-    shouldPlayInBackground: false,
-    interruptionMode: 'duckOthers',
+    shouldPlayInBackground: true,
+    interruptionMode: 'doNotMix',
   }).catch(() => {});
 }
 
-async function fetchJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`API ${res.status}: ${path}`);
-  return (await res.json()) as T;
-}
+
 
 /* ------------------------------------------------------------------ */
 /* HẰNG SỐ                                                             */
 /* ------------------------------------------------------------------ */
 
 /** Các mức tốc độ phát, áp thẳng vào player bằng setPlaybackRate. */
+
 const SPEEDS = [1, 1.25, 1.5, 2] as const;
 /** Nhãn hiển thị (dấu chấm thập phân) cho từng mức tốc độ. */
 const SPEED_LABELS = ['1x', '1.25x', '1.5x', '2x'] as const;
@@ -229,11 +231,8 @@ export default function AudioPlayerScreen() {
   const [coverFailed, setCoverFailed] = useState(false);
   /** Đang chiếu quảng cáo mở audio. */
   const [watchingAd, setWatchingAd] = useState(false);
-  /** Kết quả lượt quảng cáo vừa rồi, gắn số chương để không dính sang chương khác. */
-  const [adResult, setAdResult] = useState<{
-    number: number;
-    kind: 'unavailable' | 'not-finished';
-  } | null>(null);
+  /** Chương vừa đóng quảng cáo sớm; giữ số chương để không dính sang chương khác. */
+  const [unfinishedAd, setUnfinishedAd] = useState<number | null>(null);
   /** Chương vừa mở bằng quảng cáo: phát luôn khi file nạp xong, người dùng đã bấm Phát rồi. */
   const [startAfterUnlock, setStartAfterUnlock] = useState<number | null>(null);
 
@@ -273,8 +272,7 @@ export default function AudioPlayerScreen() {
     recordAudioRequest(storyId, chapterNumber, 'click');
   }, [storyId, chapterNumber, autoplayRequested]);
 
-  /* ---- Cấu hình phiên âm thanh: nghe được cả khi máy đang ở chế độ im lặng.
-         KHÔNG bật shouldPlayInBackground vì rời màn là dừng phát. ---- */
+  /* ---- Cấu hình phiên âm thanh (xem applyAudioMode) ---- */
   useEffect(() => {
     applyAudioMode();
   }, []);
@@ -287,9 +285,16 @@ export default function AudioPlayerScreen() {
   const locked = chapter ? chapter.audio_url != null && !isAudioUnlocked(storyId, chapterNumber) : false;
   const audioUrl = chapter && !locked ? chapter.audio_url : null;
   /** Nghe được ngay: có file VÀ đã mở bằng quảng cáo. */
-  const hasAudio = audioUrl != null;
+  const {player: shared, track, select, until, setUntil} = usePlayback();
+  const idle = useAudioPlayer(null);
+  const hasAudio = !!audioUrl && track?.id === storyId && track.number === chapterNumber && track.url === audioUrl;
+  useEffect(() => {
+    if (!focused || !chapter || hasAudio) return;
+    select(audioUrl ? {url:audioUrl,id:storyId,number:chapterNumber,title:chapter.story.title} : null);
+  },[focused,chapter,audioUrl,storyId,chapterNumber,select,hasAudio]);
   /** Nút Phát bấm được: phát luôn, hoặc (khi còn khoá) chiếu quảng cáo để mở. */
-  const playEnabled = hasAudio || locked;
+  const adsAllowed = useAdsAllowed();
+  const playEnabled = hasAudio || (locked && adsAllowed);
 
   // Lịch sử đọc: nghe một chương cũng tính là đã đọc tới đó. Chỉ ghi khi chương nghe được
   // (màn khoá / chương chưa có audio thì người dùng chưa nghe gì).
@@ -308,7 +313,7 @@ export default function AudioPlayerScreen() {
   /* ---- PLAYER (expo-audio) ----
      Đổi `source` là hook tự tạo player mới và giải phóng player cũ;
      rời màn hình thì hook tự release, không cần gọi remove(). */
-  const player = useAudioPlayer(audioUrl ? { uri: audioUrl } : null, { updateInterval: 300 });
+  const player = hasAudio ? shared : idle;
   const status = useAudioPlayerStatus(player);
 
   /**
@@ -325,6 +330,45 @@ export default function AudioPlayerScreen() {
   const playing = statusFresh && status.playing;
   const duration = statusFresh && status.duration > 0 ? status.duration : 0;
   const currentTime = statusFresh ? Math.max(0, status.currentTime) : 0;
+  const audioKey = `listen:${storyId}:${chapterNumber}`;
+  const resumed = useRef('');
+  const [clock,setClock]=useState(Date.now);
+  useEffect(()=>{
+    if (!until) return;
+    const timer=setInterval(()=>setClock(Date.now()),1000);
+    return ()=>clearInterval(timer);
+  },[until]);
+  const sleep = Math.max(0, Math.ceil((until - clock) / 60000));
+  useEffect(() => {
+    if (!hasAudio || !duration || resumed.current === audioKey) return;
+    let active = true;
+    AsyncStorage.getItem(audioKey).then(async value => {
+      if (!active) return;
+      const time = Number(value);
+      if (player.currentTime < 1 && time > 0 && time < duration - 2) await player.seekTo(time);
+    }).catch(() => {}).finally(() => { if (active) resumed.current = audioKey; });
+    return () => { active = false; };
+  }, [audioKey, player, hasAudio, duration]);
+  /**
+   * Nút điều khiển trên màn hình khoá: đăng ký MỘT lần cho mỗi player. expo-audio (iOS) gắn thêm
+   * một bộ nút ở mỗi lần gọi mà không gỡ bộ cũ, nên gọi lại sau mỗi lần bấm Phát thì một lần
+   * bấm nút tai nghe chạy nhiều lần (dừng rồi phát lại ngay).
+   */
+  const lockScreenPlayer = useRef('');
+  const lockTitle = chapter ? chapter.title || 'Chapter ' + chapter.number : null;
+  const lockArtist = story?.title;
+  useEffect(() => {
+    if (!playing || !lockTitle) return;
+    const metadata = { title: lockTitle, artist: lockArtist };
+    try {
+      if (lockScreenPlayer.current === player.id) player.updateLockScreenMetadata(metadata);
+      else player.setActiveForLockScreen(true, metadata);
+      lockScreenPlayer.current = player.id;
+    } catch {
+      // player vừa được giải phóng — bỏ qua
+    }
+  }, [playing, player, lockTitle, lockArtist]);
+  const lastSave = useRef(0);
   const position = seeking ?? currentTime;
   const playbackError = statusFresh ? status.error : null;
   /**
@@ -336,17 +380,6 @@ export default function AudioPlayerScreen() {
     hasAudio &&
     !playbackError &&
     (!statusFresh || !status.isLoaded || (status.isBuffering && playing));
-
-  /* ---- Dọn dẹp: dừng phát khi rời màn hoặc khi đổi chương ---- */
-  useEffect(() => {
-    return () => {
-      try {
-        player.pause();
-      } catch {
-        // player đã được giải phóng — bỏ qua
-      }
-    };
-  }, [player]);
 
   /* ---- Áp tốc độ phát (áp lại mỗi khi đổi mức hoặc file vừa nạp xong) ---- */
   useEffect(() => {
@@ -424,31 +457,26 @@ export default function AudioPlayerScreen() {
 
   /**
    * Chiếu quảng cáo có thưởng để mở audio chương này 24 giờ. Mỗi lượt xem hết chỉ mở ĐÚNG
-   * chương đang mở. Không có quảng cáo (no-fill, chặn quảng cáo, mất mạng) thì báo
-   * "Audio is currently unavailable" — theo đúng ý Tuấn, không cấp bù.
+   * chương đang mở. Không có quảng cáo (no-fill, chặn quảng cáo) thì mở luôn: lúc đó vốn
+   * không có gì để thu, còn người bấm Phát thì phải nghe được.
    */
   const watchAdToListen = useCallback(async () => {
     if (watchingAd || !chapter || chapter.audio_url == null) return;
     const number = chapter.number;
-    setAdResult(null);
+    setUnfinishedAd(null);
     setWatchingAd(true);
     try {
       const { rewarded, unavailable } = await showRewarded('audio');
-      if (unavailable) {
-        setAdResult({ number, kind: 'unavailable' });
-        return;
-      }
-      if (!rewarded) {
-        setAdResult({ number, kind: 'not-finished' });
+      if (!rewarded && !unavailable) {
+        setUnfinishedAd(number);
         return;
       }
       unlockAudio(storyId, number);
-      recordAudioRequest(storyId, number, 'unlock');
+      // `unlock` trên admin/audio nghĩa là "đã xem hết quảng cáo": lượt mở bù không tính.
+      if (rewarded) recordAudioRequest(storyId, number, 'unlock');
       // SDK quảng cáo có thể đổi phiên âm thanh của máy lúc chiếu video: đặt lại trước khi phát.
       applyAudioMode();
       setStartAfterUnlock(number);
-    } catch {
-      setAdResult({ number, kind: 'unavailable' });
     } finally {
       setWatchingAd(false);
     }
@@ -567,28 +595,33 @@ export default function AudioPlayerScreen() {
   useEventListener(player, 'playbackStatusUpdate', (s) => {
     // Bản tin của player CŨ (vừa đổi chương) còn mang didJustFinish của chương trước.
     if (s.id && s.id !== player.id) return;
+    if (s.didJustFinish) AsyncStorage.removeItem(audioKey).catch(() => {});
+    else if (resumed.current === audioKey && s.playing && Date.now() - lastSave.current > 2000) {
+      lastSave.current = Date.now();
+      AsyncStorage.setItem(audioKey, String(s.currentTime)).catch(() => {});
+    }
     if (!s.didJustFinish) {
       finishRef.current = { id: player.id, finished: false };
       return;
     }
     if (finishRef.current.id === player.id && finishRef.current.finished) return;
     finishRef.current = { id: player.id, finished: true };
+    if (chapter && hasAudio) recordHistory({storyId:chapter.story.id,title:chapter.story.title,
+      thumbnailUrl:story?.thumbnail_url ?? null,chapter:chapter.number,chapterTitle:chapter.title,
+      chaptersCount:story?.chapters_count ?? null,completed:true,nextAfterRead:chapter.next});
     handleFinished();
   });
 
 
   /* Loại thông báo cần hiện phía trên thanh tiến trình. */
-  const lastAd = adResult && adResult.number === chapterNumber ? adResult.kind : null;
-  const notice: 'no-audio' | 'locked' | 'ad-unavailable' | 'ad-not-finished' | null = !chapter
+  const notice: 'no-audio' | 'locked' | 'ad-not-finished' | null = !chapter
     ? null
     : chapter.audio_url == null
       ? 'no-audio'
-      : locked
-        ? lastAd === 'unavailable'
-          ? 'ad-unavailable'
-          : lastAd === 'not-finished'
-            ? 'ad-not-finished'
-            : 'locked'
+      : locked && adsAllowed
+        ? unfinishedAd === chapterNumber
+          ? 'ad-not-finished'
+          : 'locked'
         : null;
 
   /* ---- Kích thước bìa + đĩa than ---- */
@@ -661,6 +694,14 @@ export default function AudioPlayerScreen() {
           )}
         </View>
 
+        <Pressable accessibilityRole="button" accessibilityLabel="Sleep timer" style={styles.sleepBtn}
+          onPress={() => {
+            setClock(Date.now());
+            const next = sleep >= 60 ? 0 : sleep >= 30 ? 60 : sleep >= 15 ? 30 : 15;
+            setUntil(next ? Date.now() + next * 60000 : 0);
+          }}>
+          <Text style={styles.sleepText}>{sleep ? sleep + ' min' : 'Sleep'}</Text>
+        </Pressable>
         <Pressable
           onPress={cycleSpeed}
           disabled={!hasAudio}
@@ -831,8 +872,9 @@ export default function AudioPlayerScreen() {
 
           {/* ---------- Khối điều khiển ---------- */}
           {/* Màn rộng: nền trải hết bề ngang, còn thanh tua và hàng nút gói trong cột giữa. */}
-          <View
-            style={[
+          <ScrollView
+            style={{ flexGrow: 0, maxHeight: '78%' }}
+            contentContainerStyle={[
               styles.bottom,
               {
                 paddingHorizontal: Math.max(Spacing.xl, contentInset),
@@ -846,16 +888,6 @@ export default function AudioPlayerScreen() {
                 description="Please try again later. You can read this chapter in the meantime."
                 actionLabel="Read text"
                 onAction={openReader}
-              />
-            ) : notice === 'ad-unavailable' ? (
-              <Notice
-                danger
-                icon="time-outline"
-                title="Audio is currently unavailable"
-                description="Please try again later."
-                actionLabel="Try again"
-                busy={watchingAd}
-                onAction={watchAdToListen}
               />
             ) : notice === 'ad-not-finished' ? (
               <Notice
@@ -885,6 +917,8 @@ export default function AudioPlayerScreen() {
                 onAction={retry}
               />
             ) : null}
+
+            {locked && !watchingAd && <VipOffer placement="audio" />}
 
             {/* Thanh tiến trình */}
             <Slider
@@ -924,7 +958,7 @@ export default function AudioPlayerScreen() {
             <View style={styles.controls}>
               <ControlItem
                 icon="list-outline"
-                label="Contents"
+                label="List"
                 accessibilityLabel="Open chapter contents"
                 disabled={chapterRows.length === 0}
                 onPress={() => setTocOpen(true)}
@@ -949,7 +983,7 @@ export default function AudioPlayerScreen() {
                 onPress={pressPlay}
                 disabled={!playEnabled || watchingAd}
                 accessibilityRole="button"
-                accessibilityLabel={locked ? 'Watch an ad to listen' : playing ? 'Pause' : 'Play'}
+                accessibilityLabel={locked && adsAllowed ? 'Watch an ad to listen' : playing ? 'Pause' : 'Play'}
                 accessibilityState={{ disabled: !playEnabled, busy: watchingAd }}
                 style={({ pressed }) => [
                   styles.playBtn,
@@ -989,12 +1023,12 @@ export default function AudioPlayerScreen() {
               />
               <ControlItem
                 icon="book-outline"
-                label="Read text"
+                label="Read"
                 accessibilityLabel="Back to reading"
                 onPress={openReader}
               />
             </View>
-          </View>
+          </ScrollView>
         </>
       )}
 
@@ -1113,11 +1147,11 @@ function Notice({
         },
       ]}
     >
-      <Ionicons name={icon} size={20} color={tint} />
-      <View style={styles.flex}>
+      <View style={styles.noticeHeading}>
+        <Ionicons name={icon} size={22} color={tint} />
         <Text style={[styles.noticeTitle, { color: tint }]}>{title}</Text>
-        <Text style={styles.noticeDesc}>{description}</Text>
       </View>
+      <Text style={styles.noticeDesc}>{description}</Text>
       <Pressable
         onPress={onAction}
         disabled={busy}
@@ -1293,8 +1327,8 @@ const styles = StyleSheet.create({
     borderBottomColor: Palette.border,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1321,6 +1355,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   speedBtn: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
@@ -1337,6 +1372,8 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.surfaceAlt,
     borderColor: Palette.border,
   },
+  sleepBtn: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
+  sleepText: { color: Palette.accentDeep, fontSize: FontSize.caption, fontWeight: FontWeight.bold },
   speedText: {
     color: Palette.accentDeep,
     fontSize: FontSize.tiny,
@@ -1470,9 +1507,10 @@ const styles = StyleSheet.create({
   },
   slider: {
     width: '100%',
-    height: 32,
+    height: 44,
   },
   timeRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
@@ -1488,7 +1526,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    height: 30,
+    minHeight: 48,
     paddingHorizontal: Spacing.sm + 2,
     borderRadius: Radius.pill,
     backgroundColor: Palette.surfaceAlt,
@@ -1517,8 +1555,8 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   controlIcon: {
-    width: 42,
-    height: 42,
+    width: 48,
+    height: 48,
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1558,16 +1596,16 @@ const styles = StyleSheet.create({
   },
 
   // --- Thông báo ---
+  noticeHeading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   notice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
+    gap: Spacing.xs,
     padding: Spacing.md,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: Spacing.xs,
   },
   noticeTitle: {
+    flex: 1,
     fontSize: FontSize.small,
     fontWeight: FontWeight.black,
     lineHeight: LineHeight.small,
@@ -1580,13 +1618,17 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   noticeBtn: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: Spacing.sm,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.pill,
   },
   noticeBtnText: {
     color: Palette.onAccent,
-    fontSize: FontSize.tiny,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.black,
   },
 

@@ -10,7 +10,7 @@ import { useResponsive } from '@/lib/responsive';
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
 /** Chiều cao vùng nội dung của thanh tab (chưa cộng safe-area đáy). */
-const TAB_BAR_CONTENT_HEIGHT = 60;
+const TAB_BAR_CONTENT_HEIGHT = 64;
 /** Viên nang bao quanh icon của tab đang chọn. */
 const PILL_WIDTH = 52;
 const PILL_HEIGHT = 28;
@@ -47,7 +47,7 @@ interface TabIconProps {
 function TabIcon({ solid, outline, focused, color }: TabIconProps) {
   return (
     <View style={[StyleSheet.absoluteFill, styles.pill, focused && styles.pillActive]}>
-      <Ionicons name={focused ? solid : outline} size={19} color={color} />
+      <Ionicons name={focused ? solid : outline} size={23} color={color} />
     </View>
   );
 }
@@ -83,7 +83,7 @@ export default function TabsLayout() {
           height: PILL_HEIGHT,
         },
         tabBarLabelStyle: {
-          fontSize: FontSize.tiny,
+          fontSize: width < 360 ? 13 : FontSize.caption,
           fontWeight: FontWeight.semibold,
           marginTop: 3,
         },

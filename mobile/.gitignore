@@ -54,3 +54,5 @@ example
 # generated native folders
 /ios
 /android
+
+/modules/stories-analytics/android/build/

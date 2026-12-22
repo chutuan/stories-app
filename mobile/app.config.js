@@ -52,7 +52,7 @@ module.exports = {
     // Phiên bản hiển thị cho người dùng. Tăng thủ công khi phát hành bản mới.
     // ios.buildNumber / android.versionCode KHÔNG khai ở đây: EAS tự quản lý
     // và tự tăng (cli.appVersionSource = "remote" + autoIncrement trong eas.json).
-    version: '1.0.7',
+    version: '1.1.2',
     orientation: 'portrait',
     icon: './assets/images/icon.png',
     scheme: 'stories',
@@ -119,6 +119,7 @@ module.exports = {
       favicon: './assets/images/favicon.png',
     },
     plugins: [
+      ['expo-iap', { android: { store: 'play' } }],
       'expo-router',
       [
         // Nâng Kotlin lên 2.3.0. Lý do: react-native-google-mobile-ads 16.4 kéo về
@@ -130,6 +131,8 @@ module.exports = {
         {
           android: {
             kotlinVersion: KOTLIN_VERSION,
+            enableMinifyInReleaseBuilds: true,
+            enableShrinkResourcesInReleaseBuilds: true,
           },
           ios: {
             // Adopt UIScene lifecycle. Bản 1.0.0 (4) bị Apple đánh trượt 2.1(a) vì
@@ -167,6 +170,7 @@ module.exports = {
       './plugins/with-analytics-defaults',
       // Play chặn "tính năng phần cứng bắt buộc" screen.portrait — xem trong plugin.
       './plugins/with-optional-portrait',
+      './plugins/with-android-release',
       [
         'expo-splash-screen',
         {
@@ -195,12 +199,7 @@ module.exports = {
           // NSMicrophoneUsageDescription vào Info.plist. Khai quyền không dùng
           // là đúng loại lỗi Apple đánh trượt.
           microphonePermission: false,
-          // Màn nghe đặt shouldPlayInBackground: false và dừng phát khi rời màn,
-          // nên app KHÔNG phát nền. Để mặc định (true) thì plugin thêm
-          // UIBackgroundModes: ['audio'] — khai một capability không dùng, rủi ro
-          // Guideline 2.5.4. Bật lại ĐỒNG THỜI với shouldPlayInBackground nếu sau
-          // này làm phát nền thật.
-          enableBackgroundPlayback: false,
+          enableBackgroundPlayback: true,
         },
       ],
       // Thông báo "truyện mới hôm nay" (src/store/notifications.tsx). Plugin thêm

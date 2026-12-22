@@ -114,6 +114,7 @@ export function Chip({
         style={({ pressed }) => [
           styles.base,
           sized,
+          styles.touchTarget,
           { backgroundColor: bg, borderColor },
           pressed && styles.pressed,
           style,
@@ -136,6 +137,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  touchTarget: { minHeight: 48, justifyContent: 'center' },
   sm: {
     paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
@@ -148,6 +150,7 @@ const styles = StyleSheet.create({
     opacity: Layout.pressedOpacity,
   },
   label: {
+    flexShrink: 1,
     fontWeight: FontWeight.semibold,
   },
   labelSm: {
