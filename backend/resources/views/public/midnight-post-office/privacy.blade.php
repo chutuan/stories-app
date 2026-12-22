@@ -19,7 +19,7 @@
   </p>
 
   <h1>Midnight Post Office Privacy Policy</h1>
-  <p class="updated">Last updated: 5 December 2026</p>
+  <p class="updated">Last updated: 22 December 2026</p>
 
   <p>This policy explains what <strong>Midnight Post Office</strong>, the cozy merge game for
     iPhone and Android, does with data. Midnight Post Office is made by Tuan Chu Duc, who also
@@ -77,9 +77,11 @@
   <h2>Game statistics and crash reports</h2>
   <p>To learn which parts of the game players enjoy and where they get stuck, the game uses Google
     Analytics for Firebase. It records events such as starting the game, the first steps of the
-    tutorial (the first tap, merge, delivery and letter read), finishing a restoration, reaching a
-    new chapter or level, running out of energy, clearing a Puzzle Trail level, finishing the
-    Nightly Journal, answering the notification question, watching an ad or making a purchase,
+    tutorial (the first tap, merge, delivery, letter and reply read), playing on a second day,
+    finishing a restoration, reaching a new chapter or level, running out of energy, opening the
+    Puzzle Trail or clearing one of its levels, finishing the Nightly Journal, answering the
+    notification question, being asked for a rating or opening the rating page, opening or sharing
+    a postcard (not what is on it or who it goes to), watching an ad or making a purchase,
     together with basic device
     information (phone model, system version, language, country estimated from the IP address) and
     a random ID for this installation. It is not linked to your name or to any account, it is not
@@ -101,6 +103,13 @@
     does not read your friends list or your contacts. You can sign out of Game Center, or change who
     sees your profile, in your iPhone's Settings.</p>
 
+  <h2>Postcards you share</h2>
+  <p>You can turn your own post office into a picture postcard. The picture is made on your phone
+    and shows only the room, a line of text and the name of the game. It leaves the game only when
+    you tap Share and pick where it goes in your phone's own share menu, and we never receive it or
+    learn who you sent it to. If you choose to save it, your phone asks for permission to add a
+    picture to your photo library; the game cannot see the photos you already have.</p>
+
   <h2>In-app purchases</h2>
   <p>The game offers optional purchases, such as baskets of tea for extra energy and the
     Postmaster's Club. They are sold by Apple through the App Store or by Google through Google
@@ -109,10 +118,11 @@
     story can be reached without buying anything.</p>
 
   <h2>What the game does not use</h2>
-  <p>Midnight Post Office does not use the camera, microphone, photos, contacts or location
-    services, and it has no chat. Apart from the Game Center scores described above, nothing is
-    shared with other players. The only links
-    that lead out of the game are this policy and the support page, in Settings.</p>
+  <p>Midnight Post Office does not use the camera, microphone, contacts or location services, it
+    never reads your photos, and it has no chat. Apart from the Game Center scores described above
+    and the postcards you choose to send, nothing is shared with other people. The only links that
+    lead out of the game are this policy, the support page and the App Store rating page, in
+    Settings.</p>
 
   <h2>Who else receives data</h2>
   <p>Only Google and Apple: Google for advertising, statistics and crash reports as described
