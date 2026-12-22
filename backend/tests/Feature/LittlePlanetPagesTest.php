@@ -27,6 +27,20 @@ class LittlePlanetPagesTest extends TestCase
             ->assertSee(route('public.little-planet'), false);
     }
 
+    /** Bản 1.1 bán ba thú cưng, báo thành tích cho Game Center và chia sẻ ảnh: trang phải nói đủ. */
+    public function test_chinh_sach_noi_du_nhung_gi_game_dung(): void
+    {
+        $this->get('/little-planet/privacy')->assertOk()
+            ->assertSeeInOrder(['Companion Pack', 'Star Pets', 'Cloud Bunny', 'Star Foxling', 'Jade'])
+            ->assertSee('Game Center')
+            ->assertSee('Pictures of your planet')
+            ->assertSee('Google AdMob');
+
+        $this->get('/little-planet')->assertOk()
+            ->assertSee('Restore Purchases')
+            ->assertSee('Japanese');
+    }
+
     public function test_khong_quang_cao_khong_ga_khong_moi_tai_app_stories(): void
     {
         config(['app.admob_publisher_id' => 'pub-123', 'app.ga_measurement_id' => 'G-TEST']);
