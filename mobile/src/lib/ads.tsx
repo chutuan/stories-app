@@ -175,6 +175,26 @@ export function useAdsAllowed() {
   return useSyncExternalStore(subscribe, canShowAds, () => false);
 }
 
+/**
+ * Chờ tới khi được phép chiếu quảng cáo. Vừa mở app thì quảng cáo còn TẮT cho tới khi cửa hàng
+ * báo người dùng có VIP hay không (store/vip.tsx, chậm nhất khoảng 5 giây). `false` = hết giờ mà
+ * vẫn chưa được phép.
+ */
+export function waitForAds(ms: number): Promise<boolean> {
+  if (allowed) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      off();
+      resolve(allowed);
+    };
+    const timer = setTimeout(done, ms);
+    const off = subscribe(() => {
+      if (allowed) done();
+    });
+  });
+}
+
 /** Banner ở đầu màn đọc. Placeholder khi không có native module. */
 export function BannerAd() {
   if (!useAdsAllowed()) return null;
@@ -292,7 +312,10 @@ const AD_WATCH_TIMEOUT_MS = 300_000;
 /** Nơi chiếu quảng cáo có thưởng — chỉ để Google Analytics phân biệt (xem src/lib/analytics.ts). */
 export type RewardedPlacement = 'reader' | 'rewards' | 'audio';
 
-export function showRewarded(placement: RewardedPlacement): Promise<RewardedResult> {
+export function showRewarded(
+  placement: RewardedPlacement,
+  loadTimeoutMs = AD_LOAD_TIMEOUT_MS,
+): Promise<RewardedResult> {
   if (!allowed) return Promise.resolve({ rewarded: false });
   if (!adsModule || !nativeAvailable) {
     // KHÔNG có native module (Expo Go, web, hoặc build thiếu). Chỉ bản dev mới được
@@ -396,7 +419,7 @@ export function showRewarded(placement: RewardedPlacement): Promise<RewardedResu
         finish(opened ? { rewarded: earned } : { rewarded: false, unavailable: true }),
       );
 
-      arm(AD_LOAD_TIMEOUT_MS);
+      arm(loadTimeoutMs);
       rewarded.load();
     } catch {
       finish({ rewarded: false, unavailable: true });

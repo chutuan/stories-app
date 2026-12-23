@@ -8,8 +8,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * rồi phát bằng expo-audio (useAudioPlayer / useAudioPlayerStatus — SDK 57).
  * KHÔNG dùng TTS trên máy (expo-speech đã bị gỡ khỏi dự án).
  *
- * Chương chưa có file MP3 -> `audio_url` = null: màn hình vẫn dựng đủ trình phát
- * nhưng mọi nút bị vô hiệu hoá và hiện "Audio is currently unavailable".
+ * Chương chưa có file MP3 -> `audio_url` = null: KHÔNG dựng nút Phát, thanh tua hay nút tốc độ,
+ * chỉ hiện thẻ có nút "Request audio" (Tuấn chọn 24/12/2026). Bản cũ để nút Phát xám bấm không
+ * ăn, và Apple từ chối 1.1.0 (24) vì đúng chuyện đó: "unresponsive when we tapped on the play
+ * button" (Guideline 2.1(a)). Đừng bao giờ hiện nút Phát mà bấm không có gì xảy ra.
  * TUYỆT ĐỐI không giả lập tiến trình chạy khi không có file thật.
  *
  * MỞ AUDIO BẰNG QUẢNG CÁO (Tuấn yêu cầu 10/11/2026): mọi chương, miễn phí hay trả xu, đều
@@ -34,6 +36,7 @@ import type { Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   Easing,
   FlatList,
@@ -62,7 +65,7 @@ import {
   Spacing,
   withAlpha,
 } from '@/constants/theme';
-import { useAdsAllowed, showRewarded } from '@/lib/ads';
+import { useAdsAllowed, showRewarded, waitForAds, type RewardedResult } from '@/lib/ads';
 import { request as fetchJson, recordAudioRequest } from '@/lib/api';
 import { CONTENT_MAX_WIDTH, SHEET_MAX_WIDTH, useResponsive } from '@/lib/responsive';
 import { useAudioUnlocks } from '@/store/audio-unlocks';
@@ -132,6 +135,12 @@ function applyAudioMode(): void {
 const SPEEDS = [1, 1.25, 1.5, 2] as const;
 /** Nhãn hiển thị (dấu chấm thập phân) cho từng mức tốc độ. */
 const SPEED_LABELS = ['1x', '1.25x', '1.5x', '2x'] as const;
+/** Người dùng đã bấm Phát và đang chờ: quảng cáo tải lâu hơn mức này thì mở luôn chương. */
+const AUDIO_AD_LOAD_TIMEOUT_MS = 15_000;
+/** Vừa mở app: chờ cửa hàng báo có VIP hay không (store/vip.tsx tự chốt sau 5 giây). */
+const ADS_READY_TIMEOUT_MS = 6_000;
+/** Đã bấm "Request audio" thì nhớ chừng này; cũ hơn mà vẫn chưa có audio thì cho bấm lại. */
+const AUDIO_REQUEST_TTL_MS = 72 * 60 * 60 * 1000;
 /** Số giây tua mỗi lần bấm nút lùi/tiến. */
 const SKIP_SECONDS = 15;
 /** Chiều cao 1 dòng trong bảng mục lục (cố định để FlatList nhảy đúng vị trí). */
@@ -292,9 +301,38 @@ export default function AudioPlayerScreen() {
     if (!focused || !chapter || hasAudio) return;
     select(audioUrl ? {url:audioUrl,id:storyId,number:chapterNumber,title:chapter.story.title} : null);
   },[focused,chapter,audioUrl,storyId,chapterNumber,select,hasAudio]);
-  /** Nút Phát bấm được: phát luôn, hoặc (khi còn khoá) chiếu quảng cáo để mở. */
+  /**
+   * Nút Phát bấm được: phát luôn, hoặc (khi còn khoá) chiếu quảng cáo để mở. Không đợi
+   * `adsAllowed`: vài giây đầu sau khi mở app nó còn tắt, bấm thì watchAdToListen tự chờ.
+   */
   const adsAllowed = useAdsAllowed();
-  const playEnabled = hasAudio || (locked && adsAllowed);
+  const playEnabled = hasAudio || locked;
+
+  /* ---- Chương chưa có MP3: xin giọng đọc ---- */
+  const noAudio = chapter != null && chapter.audio_url == null;
+  const requestKey = `audio-requested:${storyId}:${chapterNumber}`;
+  const [requests, setRequests] = useState<Record<string, 'sending' | 'sent' | undefined>>({});
+  const requestState = requests[requestKey];
+  useEffect(() => {
+    if (!noAudio) return;
+    let alive = true;
+    AsyncStorage.getItem(requestKey)
+      .then((at) => {
+        if (alive && Date.now() - Number(at ?? 0) < AUDIO_REQUEST_TTL_MS)
+          setRequests((r) => ({ ...r, [requestKey]: 'sent' }));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [noAudio, requestKey]);
+  const requestAudio = useCallback(async () => {
+    setRequests((r) => ({ ...r, [requestKey]: 'sending' }));
+    const ok = await recordAudioRequest(storyId, chapterNumber, 'click');
+    setRequests((r) => ({ ...r, [requestKey]: ok ? 'sent' : undefined }));
+    if (ok) AsyncStorage.setItem(requestKey, String(Date.now())).catch(() => {});
+    else Alert.alert("Couldn't send your request", 'Check your connection and try again.');
+  }, [requestKey, storyId, chapterNumber]);
 
   // Lịch sử đọc: nghe một chương cũng tính là đã đọc tới đó. Chỉ ghi khi chương nghe được
   // (màn khoá / chương chưa có audio thì người dùng chưa nghe gì).
@@ -466,7 +504,9 @@ export default function AudioPlayerScreen() {
     setUnfinishedAd(null);
     setWatchingAd(true);
     try {
-      const { rewarded, unavailable } = await showRewarded('audio');
+      const { rewarded, unavailable }: RewardedResult = (await waitForAds(ADS_READY_TIMEOUT_MS))
+        ? await showRewarded('audio', AUDIO_AD_LOAD_TIMEOUT_MS)
+        : { rewarded: false, unavailable: true };
       if (!rewarded && !unavailable) {
         setUnfinishedAd(number);
         return;
@@ -616,7 +656,7 @@ export default function AudioPlayerScreen() {
   /* Loại thông báo cần hiện phía trên thanh tiến trình. */
   const notice: 'no-audio' | 'locked' | 'ad-not-finished' | null = !chapter
     ? null
-    : chapter.audio_url == null
+    : noAudio
       ? 'no-audio'
       : locked && adsAllowed
         ? unfinishedAd === chapterNumber
@@ -684,7 +724,7 @@ export default function AudioPlayerScreen() {
         </Pressable>
 
         <View style={styles.headerCenter}>
-          <Text style={styles.headerLabel}>NOW PLAYING</Text>
+          <Text style={styles.headerLabel}>{noAudio ? 'AUDIO' : 'NOW PLAYING'}</Text>
           {storyTitle ? (
             <Text style={styles.headerTitle} numberOfLines={1}>
               {storyTitle}
@@ -694,6 +734,11 @@ export default function AudioPlayerScreen() {
           )}
         </View>
 
+        {noAudio ? (
+          // Giữ tên truyện ở giữa: chừa đúng bề rộng của nút thu gọn bên trái.
+          <View style={styles.headerSpacer} />
+        ) : (
+        <>
         <Pressable accessibilityRole="button" accessibilityLabel="Sleep timer" style={styles.sleepBtn}
           onPress={() => {
             setClock(Date.now());
@@ -723,6 +768,8 @@ export default function AudioPlayerScreen() {
             {SPEED_LABELS[speedIndex]}
           </Text>
         </Pressable>
+        </>
+        )}
       </View>
 
       {failed ? (
@@ -882,18 +929,33 @@ export default function AudioPlayerScreen() {
               },
             ]}>
             {notice === 'no-audio' ? (
-              <Notice
-                icon="mic-off-outline"
-                title="Audio is currently unavailable"
-                description="Please try again later. You can read this chapter in the meantime."
-                actionLabel="Read text"
-                onAction={openReader}
-              />
+              requestState === 'sent' ? (
+                <Notice
+                  icon="checkmark-circle-outline"
+                  title="Audio requested"
+                  description="Thank you! We'll narrate this chapter soon. Please check back later."
+                  actionLabel="Read this chapter"
+                  onAction={openReader}
+                />
+              ) : (
+                <Notice
+                  icon="mic-outline"
+                  title="This chapter isn't narrated yet"
+                  description="Tap Request audio and we'll narrate it for you. You can read it in the meantime."
+                  actionLabel="Request audio"
+                  busy={requestState === 'sending'}
+                  onAction={requestAudio}
+                  secondaryLabel="Read this chapter"
+                  onSecondary={openReader}
+                />
+              )
             ) : notice === 'ad-not-finished' ? (
               <Notice
                 icon="play-circle-outline"
                 title="Watch the whole ad to listen"
-                description="The audio for this chapter unlocks when the ad finishes."
+                description={
+                  watchingAd ? 'Loading the ad…' : 'The audio for this chapter unlocks when the ad finishes.'
+                }
                 actionLabel="Watch ad"
                 busy={watchingAd}
                 onAction={watchAdToListen}
@@ -902,7 +964,9 @@ export default function AudioPlayerScreen() {
               <Notice
                 icon="play-circle-outline"
                 title="Watch a short ad to listen"
-                description="One ad unlocks the audio for this chapter for 24 hours."
+                description={
+                  watchingAd ? 'Loading the ad…' : 'One ad unlocks the audio for this chapter for 24 hours.'
+                }
                 actionLabel="Watch ad"
                 busy={watchingAd}
                 onAction={watchAdToListen}
@@ -920,6 +984,8 @@ export default function AudioPlayerScreen() {
 
             {locked && !watchingAd && <VipOffer placement="audio" />}
 
+            {noAudio ? null : (
+            <>
             {/* Thanh tiến trình */}
             <Slider
               style={styles.slider}
@@ -954,6 +1020,9 @@ export default function AudioPlayerScreen() {
               />
             </View>
 
+            </>
+            )}
+
             {/* Mục lục · Chương trước · Phát/Dừng · Chương sau · Đọc chữ */}
             <View style={styles.controls}>
               <ControlItem
@@ -972,19 +1041,21 @@ export default function AudioPlayerScreen() {
               />
 
               {/*
+                Chương chưa có MP3 thì không có nút Phát (xem đầu file).
                 key theo playEnabled: nút được dựng MỚI khi đổi giữa tắt (nền xám, viền) và bật
                 (nền cam, bóng, dải màu). Đổi style tại chỗ thì Android (RN 0.86, Fabric) vẽ sai:
                 nút chỉ còn hình tròn cam trơn trên một ô vuông nhạt, mất icon play/pause (thấy
                 trên emulator 09/11/2026; iOS không bị). Đừng bỏ key.
                 Còn khoá (chưa xem quảng cáo) thì nút vẫn BẬT: bấm là chiếu quảng cáo để mở.
               */}
+              {noAudio ? null : (
               <Pressable
                 key={playEnabled ? 'play-on' : 'play-off'}
                 onPress={pressPlay}
                 disabled={!playEnabled || watchingAd}
                 accessibilityRole="button"
-                accessibilityLabel={locked && adsAllowed ? 'Watch an ad to listen' : playing ? 'Pause' : 'Play'}
-                accessibilityState={{ disabled: !playEnabled, busy: watchingAd }}
+                accessibilityLabel={locked ? 'Watch an ad to listen' : playing ? 'Pause' : 'Play'}
+                accessibilityState={{ disabled: !playEnabled, busy: watchingAd || loading }}
                 style={({ pressed }) => [
                   styles.playBtn,
                   !playEnabled && styles.playBtnOff,
@@ -999,7 +1070,7 @@ export default function AudioPlayerScreen() {
                     style={StyleSheet.absoluteFill}
                   />
                 ) : null}
-                {busy || watchingAd ? (
+                {busy || watchingAd || loading ? (
                   <ActivityIndicator
                     size="small"
                     color={playEnabled ? Palette.onAccent : Palette.faint}
@@ -1013,6 +1084,7 @@ export default function AudioPlayerScreen() {
                   />
                 )}
               </Pressable>
+              )}
 
               <ControlItem
                 icon="play-skip-forward"
@@ -1117,7 +1189,7 @@ function ControlItem({
   );
 }
 
-/** Thẻ thông báo (chưa có audio / cần xem quảng cáo / lỗi phát). */
+/** Thẻ thông báo (chưa có audio / cần xem quảng cáo / lỗi phát), một nút chính và có thể thêm nút phụ. */
 function Notice({
   icon,
   title,
@@ -1126,6 +1198,8 @@ function Notice({
   onAction,
   danger = false,
   busy = false,
+  secondaryLabel,
+  onSecondary,
 }: {
   icon: IoniconName;
   title: string;
@@ -1135,6 +1209,8 @@ function Notice({
   danger?: boolean;
   /** đang chạy việc của nút (chiếu quảng cáo): hiện vòng xoay, không bấm lại được */
   busy?: boolean;
+  secondaryLabel?: string;
+  onSecondary?: () => void;
 }) {
   const tint = danger ? Palette.dangerDeep : Palette.accentDeep;
   return (
@@ -1170,6 +1246,16 @@ function Notice({
           <Text style={styles.noticeBtnText}>{actionLabel}</Text>
         )}
       </Pressable>
+      {secondaryLabel ? (
+        <Pressable
+          onPress={onSecondary}
+          accessibilityRole="button"
+          accessibilityLabel={secondaryLabel}
+          style={({ pressed }) => [styles.noticeSecondary, pressed && styles.pressed]}
+        >
+          <Text style={[styles.noticeBtnText, { color: tint }]}>{secondaryLabel}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -1336,6 +1422,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: Palette.border,
   },
+  headerSpacer: { width: 48 },
   headerCenter: {
     flex: 1,
     alignItems: 'center',
@@ -1626,6 +1713,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderRadius: Radius.pill,
   },
+  noticeSecondary: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   noticeBtnText: {
     color: Palette.onAccent,
     fontSize: FontSize.body,

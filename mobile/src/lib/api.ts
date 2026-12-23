@@ -256,14 +256,15 @@ export async function reactToChapter(
 /**
  * Báo server một lượt bấm nghe audio (`click`, mỗi lần mở màn nghe một chương) hoặc một lần xem
  * hết quảng cáo để mở audio chương (`unlock`). Trang admin/audio xếp chương theo số người muốn
- * nghe để Tuấn chọn chương tạo giọng đọc. Bắn rồi quên: lỗi mạng không bao giờ chặn người nghe.
+ * nghe để Tuấn chọn chương tạo giọng đọc. Không bao giờ ném lỗi, nên nơi gọi có thể bắn rồi
+ * quên; kết quả chỉ dành cho nút "Request audio", chỗ phải nói thật với người bấm là đã gửi chưa.
  */
 export function recordAudioRequest(
   storyId: number | string,
   number: number | string,
   event: 'click' | 'unlock',
-): void {
-  getReaderId()
+): Promise<boolean> {
+  return getReaderId()
     .then((readerId) =>
       fetch(`${API_URL}/stories/${storyId}/chapters/${number}/audio-request`, {
         method: 'POST',
@@ -275,5 +276,6 @@ export function recordAudioRequest(
         }),
       }),
     )
-    .catch(() => {});
+    .then((res) => res.ok)
+    .catch(() => false);
 }

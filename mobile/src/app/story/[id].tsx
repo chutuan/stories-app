@@ -386,7 +386,11 @@ export default function StoryDetailScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
-                audioChapter ? `Listen to chapter ${audioChapter.number}` : 'No chapters yet'
+                !audioChapter
+                  ? 'No chapters yet'
+                  : audioChapter.has_audio
+                    ? `Listen to chapter ${audioChapter.number}`
+                    : 'Not narrated yet, tap to request audio'
               }
               accessibilityState={{ disabled: !audioChapter }}
               disabled={!audioChapter}
@@ -413,7 +417,11 @@ export default function StoryDetailScreen() {
                 Listen
               </Text>
               <Text style={styles.listenHint} numberOfLines={1}>
-                {audioChapter ? `Chapter ${audioChapter.number}` : 'No chapters yet'}
+                {!audioChapter
+                  ? 'No chapters yet'
+                  : audioChapter.has_audio
+                    ? `Chapter ${audioChapter.number}`
+                    : 'Request audio'}
               </Text>
               {audioChapter ? (
                 <Ionicons name="chevron-forward" size={15} color={Palette.accentDeep} />

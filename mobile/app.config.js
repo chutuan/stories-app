@@ -83,6 +83,11 @@ module.exports = {
         // RNSScreen cho mỗi màn nên mọi lượt xem bị ghi hai lần (một lần tên "RNSScreen").
         // JS đã tự báo screen_view theo route (src/app/_layout.tsx), tắt bản tự động đi.
         FirebaseAutomaticScreenReportingEnabled: false,
+        // Để quảng cáo toàn màn tự ẩn thanh trạng thái. Mặc định của Expo là false, và trên iPad
+        // thanh trạng thái đè lên nút X của quảng cáo, nuốt mất cú chạm: bấm giữa dấu X mà quảng
+        // cáo không đóng (thấy trên iPad Air 11 iOS 27, 24/12/2026). StatusBar.setHidden không có
+        // tác dụng. Màu chữ thanh trạng thái vẫn đúng vì app luôn ở giao diện sáng.
+        UIViewControllerBasedStatusBarAppearance: true,
         // CỐ Ý KHÔNG khai NSUserTrackingUsageDescription. App không gọi
         // requestTrackingAuthorization, không đọc IDFA, và quảng cáo chạy
         // requestNonPersonalizedAdsOnly. Bản 1.0.0 (2) từng khai chuỗi này mà
