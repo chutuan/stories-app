@@ -1,7 +1,7 @@
 {{--
   Chính sách quyền riêng tư của app Stranger Find (iPhone), một app khác của cùng người phát hành,
-  chỉ mượn chỗ trên tunastory.com. Privacy Policy URL trên App Store Connect, thông điệp đồng ý
-  (UMP) trong AdMob và màn Hồ sơ của app trỏ về trang này, nên đừng đổi đường dẫn. Nội dung phải
+  chỉ mượn chỗ trên tunastory.com. Privacy Policy URL trên App Store Connect
+  và màn Hồ sơ của app trỏ về trang này, nên đừng đổi đường dẫn. Nội dung phải
   khớp app (repo "Stranger Find"): đăng nhập Apple chỉ xin tên; vị trí làm tròn lưới ~200 m, chỉ giữ
   bản mới nhất, ẩn sau 24 giờ, xoá khi tắt "Show me"; khách xem không lưu vị trí; tối đa 6 ảnh, mã hoá
   lại 1080 × 1350 (bản cũ 512 px vuông), mất hết EXIF/GPS, ảnh đầu tiên cũng là ảnh đại diện 512 px; mọi
@@ -9,7 +9,7 @@
   ảnh (Hồ sơ › Photos), OpenAI chỉ nhận đúng ảnh sẽ lưu; thích ảnh: chỉ chủ ảnh thấy ai thích, không đếm
   công khai, push tối đa 1 lần/ngày/người (tắt ở Hồ sơ › Notifications › Likes), chặn hay xoá ảnh thì mất
   lượt thích; trả lời ảnh bằng tin nhắn riêng; tin nhắn lưu trên server (không mã hoá đầu-cuối); push qua APNs;
-  banner AdMob không cá nhân hoá, không ATT, UMP ở EEA/UK/CH; xoá tài khoản xoá ngay mọi thứ (báo cáo
+  banner AdMob không cá nhân hoá, không ATT, không bảng đồng ý UMP (gỡ 23/12/2026), EEA/UK/CH chỉ nhận limited ads; xoá tài khoản xoá ngay mọi thứ (báo cáo
   mình gửi thì giữ, bỏ tên). Thêm SDK hay đổi cách lưu dữ liệu thì sửa trang này trước khi phát hành.
   Không quảng cáo, không GA4, không quảng bá app Stories: route nằm trong $legalPage của layout.
 --}}
@@ -23,7 +23,7 @@
   </p>
 
   <h1>Stranger Find Privacy Policy</h1>
-  <p class="updated">Last updated: 7 December 2026</p>
+  <p class="updated">Last updated: 23 December 2026</p>
 
   <p>This policy explains what <strong>Stranger Find</strong>, the iPhone app for meeting people
     nearby, does with data. Stranger Find is made by Tuan Chu Duc, who also publishes
@@ -131,8 +131,9 @@
     information from sites or apps that use our services</a>.</p>
   <p>Every ad is requested in <strong>non-personalised</strong> mode. We do not track you across
     other apps or websites, so the app never asks for App Tracking Transparency permission. In the
-    European Economic Area, the United Kingdom and Switzerland, Google's consent form appears before
-    any ad, as the law requires, and you can change your choice in Profile › Ad privacy choices.</p>
+    European Economic Area, the United Kingdom and Switzerland, Google serves only
+    <a href="https://support.google.com/admob/answer/10105530" rel="noopener">limited ads</a>, which
+    are not personalised.</p>
 
   <h2>Server logs and abuse protection</h2>
   <p>Like any online service, our server and its hosting provider record technical logs, such as the

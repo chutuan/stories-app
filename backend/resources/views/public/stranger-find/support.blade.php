@@ -50,9 +50,7 @@
       or remove it, and tap Edit for your name and bio.</li>
     <li><strong>Message notifications.</strong> Profile › Notifications shows whether they are on;
       tap it to change it in iPhone Settings.</li>
-    <li><strong>Ads.</strong> A small banner sits at the top of the app. Ads are never personalised.
-      In the European Economic Area, the United Kingdom and Switzerland you can change your choice
-      at any time in Profile › Ad privacy choices.</li>
+    <li><strong>Ads.</strong> A small banner sits at the top of the app. Ads are never personalised.</li>
     <li><strong>Delete my account.</strong> Profile › Delete account. Your profile, photo,
       location and all your chats are deleted right away and cannot be restored.</li>
   </ul>
