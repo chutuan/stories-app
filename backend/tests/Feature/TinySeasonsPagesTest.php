@@ -24,6 +24,8 @@ class TinySeasonsPagesTest extends TestCase
         $this->get('/tiny-seasons/privacy')->assertOk()
             ->assertSee('Tiny Seasons Privacy Policy')
             ->assertSee('Google Mobile Ads SDK')
+            ->assertSee('Google Analytics for Firebase')
+            ->assertSee('Share play statistics')
             ->assertSee('non-personalised');
     }
 

@@ -78,6 +78,6 @@
   </ul>
 
   <h2>Privacy</h2>
-  <p>No account, no tracking, and the game itself collects nothing. Read the
+  <p>No account and no tracking. From version 1.5 the game counts how its levels are played, and you can turn that off. Read the
     <a href="{{ route('public.tiny-seasons.privacy') }}">Tiny Seasons Privacy Policy</a>.</p>
 @endsection
