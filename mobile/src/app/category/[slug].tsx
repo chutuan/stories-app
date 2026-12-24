@@ -29,6 +29,7 @@ import {
   Spacing,
   withAlpha,
 } from '@/constants/theme';
+import { logLoadError } from '@/lib/analytics';
 import { getCategories, getStories, type Category, type StoryCard } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { useResponsive } from '@/lib/responsive';
@@ -105,6 +106,7 @@ function GenreList({ slug }: { slug: string }) {
       })
       .catch(() => {
         if (!alive) return;
+        logLoadError('category');
         setError(NETWORK_ERROR);
       })
       .finally(() => {
@@ -275,7 +277,9 @@ function GenreList({ slug }: { slug: string }) {
               progressBackgroundColor={Palette.surface}
             />
           }
-          renderItem={({ item }) => <StoryCardView story={item} width={cellWidth} />}
+          renderItem={({ item, index }) => (
+            <StoryCardView story={item} width={cellWidth} placement="category" position={index + 1} />
+          )}
         />
       )}
     </View>

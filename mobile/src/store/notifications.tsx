@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
 
+import { logSelectStory } from '@/lib/analytics';
 import { API_URL } from '@/lib/api';
 
 /**
@@ -168,6 +169,7 @@ function openFromResponse(response: Notifications.NotificationResponse | null) {
   if (typeof storyId !== 'number' && typeof storyId !== 'string') return;
   if (!/^\d+$/.test(String(storyId))) return;
   lastTapAt = Date.now();
+  logSelectStory('notification', storyId);
   router.push(`/story/${storyId}`);
 }
 

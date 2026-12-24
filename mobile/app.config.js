@@ -52,7 +52,7 @@ module.exports = {
     // Phiên bản hiển thị cho người dùng. Tăng thủ công khi phát hành bản mới.
     // ios.buildNumber / android.versionCode KHÔNG khai ở đây: EAS tự quản lý
     // và tự tăng (cli.appVersionSource = "remote" + autoIncrement trong eas.json).
-    version: '1.1.2',
+    version: '1.1.3',
     orientation: 'portrait',
     icon: './assets/images/icon.png',
     scheme: 'stories',

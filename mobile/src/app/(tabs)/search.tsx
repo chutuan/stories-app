@@ -24,6 +24,7 @@ import {
   Spacing,
   Typography,
 } from '@/constants/theme';
+import { logEvent, logLoadError } from '@/lib/analytics';
 import { getCategories, getStories, type Category, type StoryCard } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { useResponsive } from '@/lib/responsive';
@@ -77,10 +78,13 @@ export default function SearchScreen() {
         category: category || undefined,
       });
       if (requestId.current !== id) return; // đã có lần tìm mới hơn
+      // Chỉ gửi SỐ kết quả, không gửi chữ đã gõ (xem lib/analytics).
+      if (page === 1 && searchText.trim()) logEvent('search_results', { results: res.total });
       nextPage.current = res.current_page < res.last_page ? page + 1 : null;
       setResults(old => page === 1 ? res.data : [...old, ...res.data.filter(item => !old.some(x => x.id === item.id))]);
     } catch {
       if (requestId.current !== id) return;
+      logLoadError('search');
       setError('Could not reach the server. Check your connection and try again.');
       setResults([]);
     } finally {
@@ -252,7 +256,9 @@ export default function SearchScreen() {
               {activeCategoryName ? ` in ${activeCategoryName}` : ''}
             </Text>
           }
-          renderItem={({ item }) => <StoryCardView story={item} width={cellWidth} />}
+          renderItem={({ item, index }) => (
+            <StoryCardView story={item} width={cellWidth} placement="search" position={index + 1} />
+          )}
         />
       )}
     </View>

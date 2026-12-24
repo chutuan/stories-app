@@ -50,6 +50,8 @@ export function VipProvider({ children }: { children: ReactNode }) {
   const known = useRef(false);
   /** Lúc bấm mua (0 = không có lần mua nào đang chờ kết quả). */
   const attempt = useRef(0);
+  /** Người dùng đã bấm mua và chưa biết kết quả cuối — chỉ để ghi `vip_result` (lib/analytics). */
+  const buying = useRef(false);
   /** Lần cuối một giao dịch mua bật VIP. */
   const grantedAt = useRef(0);
   const refresh = useCallback(async () => {
@@ -79,6 +81,7 @@ export function VipProvider({ children }: { children: ReactNode }) {
         // Android: trả bằng cách cần chờ (chuyển khoản, tiền mặt) về đây như một giao dịch
         // "pending", không phải lỗi. iOS báo việc chờ duyệt bằng lỗi (xem settleFailure).
         attempt.current = 0;
+        logEvent('vip_result', { result: 'pending' });
         showWaiting();
       }
       if (purchase.purchaseState !== 'purchased') return;
@@ -90,6 +93,9 @@ export function VipProvider({ children }: { children: ReactNode }) {
         known.current = true;
         grantedAt.current = Date.now();
         attempt.current = 0;
+        // Chỉ tính giao dịch do người dùng vừa bấm mua, không tính gia hạn hay khôi phục.
+        if (buying.current) logEvent('vip_result', { result: 'purchased' });
+        buying.current = false;
         setAdsAllowed(false);
         setExpires(until);
         setActive(true);
@@ -109,13 +115,19 @@ export function VipProvider({ children }: { children: ReactNode }) {
   const settleFailure = useCallback(
     async (startedAt: number, error: unknown) => {
       const code = errorCode(error);
-      if (code.includes('cancel')) return;
+      if (code.includes('cancel')) {
+        buying.current = false;
+        logEvent('vip_result', { result: 'canceled' });
+        return;
+      }
       if (code === 'deferred-payment' || code === 'pending') {
+        logEvent('vip_result', { result: 'pending' });
         showWaiting();
         return;
       }
       await wait(SETTLE_MS);
       if (grantedAt.current >= startedAt || (await refresh().catch(() => false))) return;
+      logEvent('vip_result', { result: 'failed' });
       Alert.alert(
         'Purchase not completed yet',
         'If you confirmed it, VIP turns on automatically when the store finishes. Otherwise, please try again.',
@@ -215,6 +227,7 @@ export function VipProvider({ children }: { children: ReactNode }) {
     if (!store || busy || !product || active) return;
     setBusy(true);
     attempt.current = Date.now();
+    buying.current = true;
     try {
       if (Platform.OS === 'android' && !offer?.offerTokenAndroid) throw new Error();
       const result = await store.requestPurchase({

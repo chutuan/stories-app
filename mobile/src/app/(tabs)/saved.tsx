@@ -30,6 +30,7 @@ import {
   Spacing,
   Typography,
 } from '@/constants/theme';
+import { logSelectStory } from '@/lib/analytics';
 import { getStory, type Story } from '@/lib/api';
 import { plural, timeAgo } from '@/lib/format';
 import { CONTENT_MAX_WIDTH, useResponsive } from '@/lib/responsive';
@@ -101,10 +102,12 @@ export default function SavedScreen() {
   // Đọc dở thì mở thẳng chương đang đọc; đã đọc hết thì về trang truyện (mở lại chương
   // cuối chẳng để làm gì).
   const openEntry = useCallback(
-    (entry: HistoryEntry) =>
+    (entry: HistoryEntry) => {
+      logSelectStory('history', entry.storyId);
       router.push(
         isFinished(entry) ? `/story/${entry.storyId}` : `/reader/${entry.storyId}/${entry.chapter}`,
-      ),
+      );
+    },
     [router],
   );
 
@@ -271,7 +274,9 @@ export default function SavedScreen() {
               progressBackgroundColor={Palette.surface}
             />
           }
-          renderItem={({ item }) => <StoryCardView story={item} width={cellWidth} />}
+          renderItem={({ item, index }) => (
+            <StoryCardView story={item} width={cellWidth} placement="saved" position={index + 1} />
+          )}
           ListFooterComponent={<AboutLinks />}
         />
       )}

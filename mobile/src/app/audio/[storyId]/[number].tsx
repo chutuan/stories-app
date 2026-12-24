@@ -66,6 +66,7 @@ import {
   withAlpha,
 } from '@/constants/theme';
 import { useAdsAllowed, showRewarded, waitForAds, type RewardedResult } from '@/lib/ads';
+import { logEvent, logLoadError } from '@/lib/analytics';
 import { request as fetchJson, recordAudioRequest } from '@/lib/api';
 import { CONTENT_MAX_WIDTH, SHEET_MAX_WIDTH, useResponsive } from '@/lib/responsive';
 import { useAudioUnlocks } from '@/store/audio-unlocks';
@@ -185,6 +186,9 @@ function initialOf(title?: string | null): string {
   return ch ? ch.toUpperCase() : '?';
 }
 
+/** Chương gần nhất đã ghi `audio_start`; ở ngoài component vì trình phát sống lâu hơn màn này. */
+let lastStartedKey = '';
+
 /* ------------------------------------------------------------------ */
 /* MÀN HÌNH                                                            */
 /* ------------------------------------------------------------------ */
@@ -253,7 +257,9 @@ export default function AudioPlayerScreen() {
         if (alive) setChapterData(data);
       })
       .catch(() => {
-        if (alive) setFailedNumber(chapterNumber);
+        if (!alive) return;
+        setFailedNumber(chapterNumber);
+        logLoadError('audio');
       });
     return () => {
       alive = false;
@@ -327,6 +333,7 @@ export default function AudioPlayerScreen() {
     };
   }, [noAudio, requestKey]);
   const requestAudio = useCallback(async () => {
+    logEvent('audio_request', { story_id: Number(storyId), chapter: chapterNumber });
     setRequests((r) => ({ ...r, [requestKey]: 'sending' }));
     const ok = await recordAudioRequest(storyId, chapterNumber, 'click');
     setRequests((r) => ({ ...r, [requestKey]: ok ? 'sent' : undefined }));
@@ -369,6 +376,25 @@ export default function AudioPlayerScreen() {
   const duration = statusFresh && status.duration > 0 ? status.duration : 0;
   const currentTime = statusFresh ? Math.max(0, status.currentTime) : 0;
   const audioKey = `listen:${storyId}:${chapterNumber}`;
+
+  /* ---- Google Analytics: mở màn nghe (do người dùng chọn), rồi có phát được thật không ---- */
+  const openedKey = useRef('');
+  useEffect(() => {
+    if (!chapter || autoplayRequested || openedKey.current === audioKey) return;
+    openedKey.current = audioKey;
+    logEvent('audio_open', {
+      story_id: chapter.story.id,
+      chapter: chapter.number,
+      narrated: chapter.audio_url ? 'yes' : 'no',
+    });
+  }, [chapter, autoplayRequested, audioKey]);
+  useEffect(() => {
+    // Trình phát dùng chung cả app: mở lại màn này lúc đang phát thì không tính là lần phát mới.
+    if (!playing || !chapter || lastStartedKey === audioKey) return;
+    lastStartedKey = audioKey;
+    logEvent('audio_start', { story_id: chapter.story.id, chapter: chapter.number });
+  }, [playing, chapter, audioKey]);
+
   const resumed = useRef('');
   const [clock,setClock]=useState(Date.now);
   useEffect(()=>{
@@ -504,9 +530,12 @@ export default function AudioPlayerScreen() {
     setUnfinishedAd(null);
     setWatchingAd(true);
     try {
-      const { rewarded, unavailable }: RewardedResult = (await waitForAds(ADS_READY_TIMEOUT_MS))
+      const adsReady = await waitForAds(ADS_READY_TIMEOUT_MS);
+      const { rewarded, unavailable }: RewardedResult = adsReady
         ? await showRewarded('audio', AUDIO_AD_LOAD_TIMEOUT_MS)
         : { rewarded: false, unavailable: true };
+      // SDK quảng cáo chưa sẵn sàng thì showRewarded không chạy, nên không tự ghi sự kiện này.
+      if (!adsReady) logEvent('rewarded_ad_result', { placement: 'audio', result: 'unavailable' });
       if (!rewarded && !unavailable) {
         setUnfinishedAd(number);
         return;
@@ -646,6 +675,7 @@ export default function AudioPlayerScreen() {
     }
     if (finishRef.current.id === player.id && finishRef.current.finished) return;
     finishRef.current = { id: player.id, finished: true };
+    if (chapter) logEvent('audio_finish', { story_id: chapter.story.id, chapter: chapter.number });
     if (chapter && hasAudio) recordHistory({storyId:chapter.story.id,title:chapter.story.title,
       thumbnailUrl:story?.thumbnail_url ?? null,chapter:chapter.number,chapterTitle:chapter.title,
       chaptersCount:story?.chapters_count ?? null,completed:true,nextAfterRead:chapter.next});

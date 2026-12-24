@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { StoryCover } from '@/components/story-card';
 import { FontSize, FontWeight, LineHeight, Palette, Radius, Spacing } from '@/constants/theme';
-import { logEvent } from '@/lib/analytics';
+import { logEvent, logSelectStory } from '@/lib/analytics';
 import { getStories, type CategoryRef, type StoryCard } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { useHistory } from '@/store/history';
@@ -45,12 +45,13 @@ export function ReadingSuggestions({ storyId, genre, rt }: Props) {
       <Text accessibilityRole="header" style={[styles.heading, { color: rt.text }]}>
         {genre ? `More in ${genre.name}` : 'What to read next'}
       </Text>
-      {picks.map((story) => (
+      {picks.map((story, index) => (
         <Pressable
           key={story.id}
           accessibilityRole="link"
           onPress={() => {
             logEvent('reading_suggestion_tap', { placement: 'story_end' });
+            logSelectStory('story_end', story.id, index + 1);
             router.push(`/story/${story.id}`);
           }}
           style={({ pressed }) => [

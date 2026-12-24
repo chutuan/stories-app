@@ -21,6 +21,7 @@ import {
   Spacing,
   withAlpha,
 } from '@/constants/theme';
+import { logSelectStory, type StoryPlacement } from '@/lib/analytics';
 import type { StoryCard } from '@/lib/api';
 import { storyRibbonLabel } from '@/lib/format';
 import { useReadPercent } from '@/store/history';
@@ -159,6 +160,9 @@ export interface StoryCardViewProps {
   width?: number;
   /** hiện dòng thể loại, mặc định true */
   showCategory?: boolean;
+  /** thẻ nằm ở danh sách nào và thứ mấy (từ 1) — cho Google Analytics */
+  placement: StoryPlacement;
+  position?: number;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -174,6 +178,8 @@ export const StoryCardView = memo(function StoryCardView({
   story,
   width,
   showCategory = true,
+  placement,
+  position,
   style,
 }: StoryCardViewProps) {
   const categoryText = story.categories.map((c) => c.name).join(' · ');
@@ -181,7 +187,7 @@ export const StoryCardView = memo(function StoryCardView({
   const percent = percentOf(story.id, story.latest_chapter_number ?? story.chapters_count);
 
   return (
-    <Link href={`/story/${story.id}`} asChild>
+    <Link href={`/story/${story.id}`} asChild onPress={() => logSelectStory(placement, story.id, position)}>
       {/* Link asChild KHÔNG nhận mảng style -> phải StyleSheet.flatten */}
       <Pressable
         accessibilityRole="link"

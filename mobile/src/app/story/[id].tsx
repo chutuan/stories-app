@@ -26,6 +26,7 @@ import {
   Shadow,
   Spacing,
 } from '@/constants/theme';
+import { logEvent, logLoadError } from '@/lib/analytics';
 import { getStory, type ChapterMeta, type Story } from '@/lib/api';
 import { formatCoins, formatViews, plural, storyStatusLabel } from '@/lib/format';
 import { CONTENT_MAX_WIDTH, useResponsive } from '@/lib/responsive';
@@ -111,7 +112,9 @@ export default function StoryDetailScreen() {
         setError(null);
       })
       .catch(() => {
-        if (alive) setError('Unable to load this story.');
+        if (!alive) return;
+        setError('Unable to load this story.');
+        logLoadError('story');
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -142,8 +145,9 @@ export default function StoryDetailScreen() {
   const readPct = story ? percentOf(story.id, story.latest_chapter_number ?? story.chapters_count) : null;
 
   const openChapter = useCallback(
-    (number: number) => {
+    (number: number, action: 'read' | 'continue' | 'chapter') => {
       if (!story) return;
+      logEvent('story_action', { action, story_id: story.id });
       router.push(`/reader/${story.id}/${number}`);
     },
     [router, story],
@@ -152,6 +156,7 @@ export default function StoryDetailScreen() {
   const openAudio = useCallback(
     (number: number) => {
       if (!story) return;
+      logEvent('story_action', { action: 'listen', story_id: story.id });
       // Màn nghe nằm ở src/app/audio/[storyId]/[number].tsx. typedRoutes chỉ
       // sinh kiểu cho các route đã tồn tại lúc build type, nên ép kiểu Href một
       // lần tại đây; đường dẫn vẫn đúng dạng /audio/<id>/<số chương>.
@@ -353,7 +358,7 @@ export default function StoryDetailScreen() {
                 }
                 disabled={!readChapter}
                 accessibilityState={{ disabled: !readChapter }}
-                onPress={() => readChapter && openChapter(readChapter.number)}
+                onPress={() => readChapter && openChapter(readChapter.number, recent ? 'continue' : 'read')}
                 style={({ pressed }) => [styles.readBtn, (!readChapter || pressed) && styles.pressed]}>
                 <Ionicons name="book" size={17} color={Palette.onAccent} />
                 <Text style={styles.readBtnText}>
@@ -365,7 +370,10 @@ export default function StoryDetailScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: saved }}
                 accessibilityLabel={saved ? 'Remove from library' : 'Save to library'}
-                onPress={() => toggleSaved(story.id)}
+                onPress={() => {
+                  logEvent('story_action', { action: saved ? 'unsave' : 'save', story_id: story.id });
+                  toggleSaved(story.id);
+                }}
                 style={({ pressed }) => [
                   styles.saveBtn,
                   saved && styles.saveBtnActive,
@@ -490,7 +498,7 @@ export default function StoryDetailScreen() {
               last={index === chapters.length - 1}
               current={item === recent}
               unlocked={isUnlocked(story.id, item.number)}
-              onPress={() => openChapter(item.number)}
+              onPress={() => openChapter(item.number, 'chapter')}
               onListen={() => openAudio(item.number)}
             />
           </View>

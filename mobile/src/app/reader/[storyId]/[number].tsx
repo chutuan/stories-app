@@ -36,7 +36,7 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { useAdsAllowed, BannerAd, InlineAd, showRewarded } from '@/lib/ads';
-import { logEvent } from '@/lib/analytics';
+import { logEvent, logLoadError, logMilestones } from '@/lib/analytics';
 import { request, ApiError, getStory, type CategoryRef, type Chapter } from '@/lib/api';
 import { formatCoins, plural } from '@/lib/format';
 import { maybeAskForReview, noteChapterRead } from '@/lib/review-prompt';
@@ -265,6 +265,7 @@ function ReaderScreen() {
       })
       .catch((e) => {
         if (alive) {
+          logLoadError('reader');
           setFailure({ number: chapterNumber, gone: e instanceof ApiError && e.status === 404 });
         }
       });
@@ -435,8 +436,13 @@ function ReaderScreen() {
     if (!chapter || !canRead || !focused) return;
     const { chapter: measured, y } = endMarkY.current;
     if (measured !== chapter.number || viewportH.current <= 0) return;
-    if (scrollY.current + viewportH.current < y) return;
     const key = `${chapter.story.id}:${chapter.number}`;
+    // Đọc tới đâu của chương: để biết người ta bỏ dở ở đoạn nào.
+    logMilestones('chapter_progress', key, ((scrollY.current + viewportH.current) / Math.max(1, y)) * 100, [25, 50, 75], {
+      story_id: chapter.story.id,
+      chapter: chapter.number,
+    });
+    if (scrollY.current + viewportH.current < y) return;
     if (reviewCheckedRef.current === key) return;
     reviewCheckedRef.current = key;
     setReached(key);
@@ -460,6 +466,7 @@ function ReaderScreen() {
     // Trừ xu trước; spendCoins tự từ chối nếu số dư không đủ nên không bao giờ âm.
     if (spendCoins(COIN_PER_CHAPTER)) {
       unlock(storyId, chapterNumber);
+      logEvent('chapter_unlock', { story_id: Number(storyId), chapter: chapterNumber });
     } else {
       notify('Not enough coins. Earn more by reading.', false);
     }

@@ -355,6 +355,10 @@ export function showRewarded(
         }
       }
       if (result.rewarded) logEvent('rewarded_ad_watched', { placement });
+      logEvent('rewarded_ad_result', {
+        placement,
+        result: result.rewarded ? 'watched' : result.unavailable ? 'unavailable' : 'skipped',
+      });
       resolve(result);
     };
 

@@ -19,6 +19,7 @@ import {
   Spacing,
   Typography,
 } from '@/constants/theme';
+import { logEvent, logSelectStory } from '@/lib/analytics';
 import { getHome, type StoryCard } from '@/lib/api';
 import { useResponsive } from '@/lib/responsive';
 import { isFinished, type HistoryEntry, useHideFinished, useHistory } from '@/store/history';
@@ -91,6 +92,7 @@ export function AppOpenPrompts() {
     const n = notifyRef.current;
     if (!n.askDue()) return;
     n.markAsked();
+    logEvent('notify_prompt', { action: 'shown' });
     setSheet({ kind: 'notify', denied: n.permission === 'denied' });
   }, []);
 
@@ -136,15 +138,20 @@ export function AppOpenPrompts() {
     return () => clearTimeout(timer);
   }, [pathname, askNotify]);
 
-  const close = () => setSheet(null);
+  const close = () => {
+    if (sheet?.kind === 'notify') logEvent('notify_prompt', { action: 'dismiss' });
+    setSheet(null);
+  };
 
   const continueReading = (entry: HistoryEntry) => {
     setSheet(null);
+    logSelectStory('resume_sheet', entry.storyId);
     router.push(`/reader/${entry.storyId}/${entry.chapter}`);
   };
 
   const turnOn = () => {
     setSheet(null);
+    logEvent('notify_prompt', { action: 'accept' });
     notify.enable().catch(() => {});
   };
 

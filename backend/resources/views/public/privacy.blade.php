@@ -111,9 +111,11 @@
   <h2>Analytics in the app</h2>
   <p>From version 1.0.6 the app uses <strong>Google Analytics for Firebase</strong> to count
     installs and app opens and to see how the app is used — which screens are opened, which
-    chapters are read and whether a rewarded video was watched to the end. We use it to learn which
-    stories readers enjoy and to measure whether our own Google Ads campaigns bring in new
-    readers.</p>
+    stories and buttons are tapped, which chapters are read or listened to and how far, whether a
+    rewarded video was watched to the end, and whether a Stories VIP purchase was completed. We use
+    it to learn which stories readers enjoy, to find the parts of the app that need fixing and to
+    measure whether our own Google Ads campaigns bring in new readers. If you search in the app, we
+    record how many results came back, not the words you typed.</p>
   <ul>
     <li><strong>App instance ID</strong> — Firebase gives each installation a random identifier.
       It is not linked to a name, email address, account or advertising identifier. The app does
@@ -121,9 +123,9 @@
       for tracking permission.</li>
     <li><strong>Approximate location</strong> — estimated by Google from your IP address, at the
       level of a country or city. The app never reads your precise location.</li>
-    <li><strong>Product interaction</strong> — the screens, chapters and rewarded videos
-      described above, plus basic device information such as the model, operating system version
-      and language.</li>
+    <li><strong>Product interaction</strong> — the screens, taps, chapters, audio, rewarded videos
+      and VIP purchase results described above, plus basic device information such as the model,
+      operating system version and language.</li>
   </ul>
   <p>Analytics data is <strong>not used to personalise ads</strong>: ad-personalisation signals
     are switched off in the app, and every ad is still requested in non-personalised mode. We see

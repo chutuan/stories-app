@@ -45,7 +45,13 @@ import {
   type StoryCard,
   type StorySort,
 } from '@/lib/api';
-import { logEvent } from '@/lib/analytics';
+import {
+  logEvent,
+  logLoadError,
+  logMilestones,
+  logSelectStory,
+  type StoryPlacement,
+} from '@/lib/analytics';
 import { formatViews, plural, storyStatusLabel } from '@/lib/format';
 import { gridFor, useResponsive } from '@/lib/responsive';
 import { useHistory, useHasRead, useHideFinished, useReadPercent } from '@/store/history';
@@ -93,18 +99,22 @@ export default function HomeScreen() {
   const [categoryFocus, setCategoryFocus] = useState(0);
 
   const focusCategories = useCallback(() => {
+    logEvent('home_tab_tap', { tab: 'genres' });
     setTab('discover');
     setCategoryFocus((n) => n + 1);
   }, []);
 
-  const showNewest = useCallback(() => {
-    setTab('newest');
+  const openTab = useCallback((next: TabKey) => {
+    logEvent('home_tab_tap', { tab: next });
+    setTab(next);
   }, []);
+
+  const showNewest = useCallback(() => openTab('newest'), [openTab]);
 
   const showWeeklyRanking = useCallback(() => {
     setRankPeriod('week');
-    setTab('ranking');
-  }, []);
+    openTab('ranking');
+  }, [openTab]);
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + Spacing.xs }]}>
@@ -125,7 +135,7 @@ export default function HomeScreen() {
       </View>
 
       {/* ---------- Hàng tab ---------- */}
-      <TabRow value={tab} onChange={setTab} />
+      <TabRow value={tab} onChange={openTab} />
 
       {/* ---------- Nội dung theo tab ---------- */}
       <View style={styles.body}>
@@ -234,7 +244,9 @@ function DiscoverTab({
         setError(null);
       })
       .catch(() => {
-        if (alive) setError(NETWORK_ERROR);
+        if (!alive) return;
+        setError(NETWORK_ERROR);
+        logLoadError('home');
       })
       .finally(() => {
         if (!alive) return;
@@ -331,6 +343,16 @@ function DiscoverTab({
       style={styles.flex}
       contentContainerStyle={styles.discoverContent}
       showsVerticalScrollIndicator={false}
+      scrollEventThrottle={200}
+      onScroll={(e) => {
+        // Khung xương lúc đang tải thì chưa phải nội dung thật.
+        if (!home) return;
+        const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+        if (contentOffset.y <= 0 || contentSize.height <= 0) return;
+        const seen = ((contentOffset.y + layoutMeasurement.height) / contentSize.height) * 100;
+        // Cuộn chạm đáy có thể dừng hụt một phần điểm ảnh.
+        logMilestones('home_scroll', 'home', seen + 0.5, [25, 50, 75, 100]);
+      }}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -347,6 +369,7 @@ function DiscoverTab({
           style={({ pressed }) => [styles.resume, pressed && styles.pressed]}
           onPress={() => {
             logEvent('resume_tap', { target: recent.nextAfterRead ? 'next' : 'current' });
+            logSelectStory('resume', recent.storyId);
             router.push(`/reader/${recent.storyId}/${resumeNumber}`);
           }}>
           <View style={{ width: 54 }}>
@@ -400,13 +423,13 @@ function DiscoverTab({
             )
           ) : null}
 
-          <StoryShelf title="For you" stories={suggestions} />
+          <StoryShelf title="For you" placement="for_you" stories={suggestions} />
           {weekly.length ? (
-            <StoryShelf title="Most read this week" stories={weekly} onSeeAll={onSeeRanking} />
+            <StoryShelf title="Most read this week" placement="week" stories={weekly} onSeeAll={onSeeRanking} />
           ) : (
-            <StoryShelf title="Recently updated" stories={updated} />
+            <StoryShelf title="Recently updated" placement="updated" stories={updated} />
           )}
-          <StoryShelf title="Newest" stories={newest} onSeeAll={onSeeNewest} />
+          <StoryShelf title="Newest" placement="newest" stories={newest} onSeeAll={onSeeNewest} />
 
           {categories.length > 0 ? (
             <View style={styles.section} onLayout={onCategoryLayout}>
@@ -435,6 +458,7 @@ function Hero({ story, height }: { story: Story; height: number }) {
   );
 
   const openDetail = useCallback(() => {
+    logSelectStory('hero', story.id);
     router.push(`/story/${story.id}`);
   }, [router, story.id]);
 
@@ -524,10 +548,12 @@ function HeroInfo({
   const description = showDescription ? (story.description ?? '').replace(/\s+/g, ' ').trim() : '';
 
   const openDetail = useCallback(() => {
+    logSelectStory('hero', story.id);
     router.push(`/story/${story.id}`);
   }, [router, story.id]);
 
   const openFirstChapter = useCallback(() => {
+    logSelectStory('hero_read', story.id);
     router.push(`/reader/${story.id}/1`);
   }, [router, story.id]);
 
@@ -618,6 +644,7 @@ function HeroInfo({
 function HeroWide({ story }: { story: Story }) {
   const router = useRouter();
   const openDetail = useCallback(() => {
+    logSelectStory('hero', story.id);
     router.push(`/story/${story.id}`);
   }, [router, story.id]);
 
@@ -676,10 +703,12 @@ function HeroWide({ story }: { story: Story }) {
 
 function StoryShelf({
   title,
+  placement,
   stories,
   onSeeAll,
 }: {
   title: string;
+  placement: StoryPlacement;
   stories: StoryCard[];
   onSeeAll?: () => void;
 }) {
@@ -705,7 +734,10 @@ function StoryShelf({
               key={story.id}
               accessibilityRole="link"
               accessibilityLabel={`${story.title}, ${meta}${percent == null ? '' : `, ${percent}% read`}`}
-              onPress={() => router.push(`/story/${story.id}`)}
+              onPress={() => {
+                logSelectStory(placement, story.id, index + 1);
+                router.push(`/story/${story.id}`);
+              }}
               style={({ pressed }) => [
                 styles.storyItem,
                 twoColumns && styles.halfItem,
@@ -759,6 +791,7 @@ function CategoryTile({ category, width }: { category: Category; width: number }
   const showImage = Boolean(category.cover_url) && !failed;
 
   const open = useCallback(() => {
+    logEvent('select_category', { category: category.slug });
     router.push({ pathname: '/category/[slug]', params: { slug: category.slug } });
   }, [router, category.slug]);
 
@@ -841,6 +874,7 @@ function useStoryFeed({ sort, free }: FeedParams) {
       })
       .catch(() => {
         if (!alive) return;
+        logLoadError('home_list');
         setError(NETWORK_ERROR);
         setItems([]);
         setTotal(0);
@@ -1022,7 +1056,14 @@ function GridFeed({
           progressBackgroundColor={Palette.surface}
         />
       }
-      renderItem={({ item }) => <StoryCardView story={item} width={cellWidth} />}
+      renderItem={({ item, index }) => (
+        <StoryCardView
+          story={item}
+          width={cellWidth}
+          placement={free ? 'tab_free' : 'tab_newest'}
+          position={index + 1}
+        />
+      )}
     />
   );
 }
@@ -1176,8 +1217,9 @@ function RankRow({
   const percent = percentOf(story.id, story.latest_chapter_number ?? story.chapters_count);
 
   const open = useCallback(() => {
+    logSelectStory('tab_ranking', story.id, rank);
     router.push(`/story/${story.id}`);
-  }, [router, story.id]);
+  }, [router, story.id, rank]);
 
   return (
     <Pressable
