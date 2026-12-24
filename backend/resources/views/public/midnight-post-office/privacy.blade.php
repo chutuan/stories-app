@@ -19,7 +19,7 @@
   </p>
 
   <h1>Midnight Post Office Privacy Policy</h1>
-  <p class="updated">Last updated: 22 December 2026</p>
+  <p class="updated">Last updated: 24 December 2026</p>
 
   <p>This policy explains what <strong>Midnight Post Office</strong>, the cozy merge game for
     iPhone and Android, does with data. Midnight Post Office is made by Tuan Chu Duc, who also
@@ -78,11 +78,11 @@
   <p>To learn which parts of the game players enjoy and where they get stuck, the game uses Google
     Analytics for Firebase. It records events such as starting the game, the first steps of the
     tutorial (the first tap, merge, delivery, letter and reply read), playing on a second day,
-    finishing a restoration, reaching a new chapter or level, running out of energy, opening the
-    Puzzle Trail or clearing one of its levels, finishing the Nightly Journal, answering the
-    notification question, being asked for a rating or opening the rating page, opening or sharing
-    a postcard (not what is on it or who it goes to), watching an ad or making a purchase,
-    together with basic device
+    finishing a restoration or a night route, reaching a new chapter or level, running out of
+    energy, opening the Puzzle Trail or clearing one of its levels, finishing the Nightly Journal,
+    answering the notification question, being asked for a rating or opening the rating page,
+    opening or sharing a postcard (not what is on it or who it goes to), watching an ad or making a
+    purchase, together with basic device
     information (phone model, system version, language, country estimated from the IP address) and
     a random ID for this installation. It is not linked to your name or to any account, it is not
     used for advertising and it is not combined with data from other apps.</p>
