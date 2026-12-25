@@ -19,7 +19,7 @@
   </p>
 
   <h1>Midnight Post Office Privacy Policy</h1>
-  <p class="updated">Last updated: 24 December 2026</p>
+  <p class="updated">Last updated: 25 December 2026</p>
 
   <p>This policy explains what <strong>Midnight Post Office</strong>, the cozy merge game for
     iPhone and Android, does with data. Midnight Post Office is made by Tuan Chu Duc, who also
@@ -33,8 +33,8 @@
     and we do not sell data to anyone.</p>
 
   <h2>What stays on your phone</h2>
-  <p>To remember your progress, the game stores the following only on your phone. It is never sent
-    to us:</p>
+  <p>To remember your progress, the game stores the following on your phone. It is never sent to
+    us:</p>
   <ul>
     <li>your board, energy, stars and the rooms you have restored</li>
     <li>the letters, postcards, stamps and keepsakes you have collected, your friendships with the
@@ -43,9 +43,19 @@
     <li>the items you have bought in the game, so that each purchase is added only once</li>
     <li>your settings: music and sound volume, vibration, gentle motion and larger text</li>
   </ul>
-  <p>Uninstalling the game deletes all of it, and we cannot restore it. Purchases are recorded by
+  <p>Uninstalling the game deletes all of it from your phone. Unless iCloud Save (below) kept a copy,
+    it is gone, and we cannot restore it. Purchases are recorded by
     Apple or Google, so after reinstalling you can get them back with Restore Purchases in the
     game's Settings.</p>
+
+  <h2>iCloud Save</h2>
+  <p>From version 1.5, on an iPhone or iPad signed in to iCloud, the game can keep a copy of that
+    progress in your own iCloud, so that your post office follows you to a new device. The copy
+    holds the same things as the list above except your settings, plus the time it was saved, the
+    version of the game and a random number that tells your devices apart. It is stored by Apple
+    under your Apple Account and the <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple
+    Privacy Policy</a>; we cannot see it. You can turn this off with Save to iCloud in the game's
+    Settings. The game then stops updating the copy, and the last one stays in your iCloud.</p>
 
   <h2>Advertising</h2>
   <p>You can choose to watch a short video ad for a cup of tea (extra energy) and a few other
@@ -77,7 +87,8 @@
   <h2>Game statistics and crash reports</h2>
   <p>To learn which parts of the game players enjoy and where they get stuck, the game uses Google
     Analytics for Firebase. It records events such as starting the game, the first steps of the
-    tutorial (the first tap, merge, delivery, letter and reply read), playing on a second day,
+    tutorial (the first tap, merge, envelope, deliveries, restorations, letter and reply read),
+    playing on a second day,
     finishing a restoration or a night route, reaching a new chapter or level, running out of
     energy, opening the Puzzle Trail or clearing one of its levels, finishing the Nightly Journal,
     answering the notification question, being asked for a rating or opening the rating page,
@@ -127,8 +138,8 @@
   <h2>Who else receives data</h2>
   <p>Only Google and Apple: Google for advertising, statistics and crash reports as described
     above, under the <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy
-    Policy</a>; Apple or Google for purchases; and Apple for Game Center, under their own privacy
-    policies. We share data with no one else and never sell it.</p>
+    Policy</a>; Apple or Google for purchases; and Apple for Game Center and iCloud Save, under
+    their own privacy policies. We share data with no one else and never sell it.</p>
 
   <h2>Children</h2>
   <p>Midnight Post Office is a gentle game suitable for all ages, but it is not designed for or

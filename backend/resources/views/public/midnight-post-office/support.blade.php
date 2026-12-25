@@ -41,13 +41,15 @@
       on Larger Text. Gentle Motion calms the sparkles and moving portraits.</li>
     <li><strong>My purchase is missing.</strong> Open Settings and tap Restore Purchases, signed in
       with the same Apple Account or Google Account you bought it with.</li>
-    <li><strong>My progress is gone.</strong> Progress is stored only on your phone, so deleting
-      the game or moving to a new phone starts it again.</li>
+    <li><strong>My progress is gone.</strong> Progress is stored on your phone. From version 1.5,
+      an iPhone or iPad signed in to iCloud also keeps a copy there: install the game on the new
+      device with the same Apple Account and it finds your post office. You can check this under
+      Save to iCloud in the game's Settings. Without that copy, deleting the game starts it again.</li>
     <li><strong>Sound and music.</strong> Settings has separate volumes for music and sound
       effects.</li>
   </ul>
 
   <h2>Privacy</h2>
-  <p>No account, and your progress stays on your phone. Read the
+  <p>No account, and your progress stays on your phone and in your own iCloud. Read the
     <a href="{{ route('public.midnight-post-office.privacy') }}">Midnight Post Office Privacy Policy</a>.</p>
 @endsection
