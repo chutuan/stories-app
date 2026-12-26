@@ -12,7 +12,8 @@
 
   <p>Three friends, one campfire and a planet small enough to walk around. Gather berries, cut
     wood, learn new ideas around the fire and grow your village through six ages, from the Stone
-    Age to the Modern Age. Free to play, plays offline, no account.</p>
+    Age to the Modern Age. Free to play, plays offline once the later ages
+    have loaded, no account.</p>
 
   <div class="card">
     <p style="margin:0;font-size:18px">
@@ -48,11 +49,17 @@
       the game deletes them too.</li>
     <li><strong>I bought something on another device, or before reinstalling.</strong> Open the Shop
       or the Companion Pack panel and tap Restore Purchases, with the same Apple Account.</li>
-    <li><strong>Language.</strong> The game follows the language of your device. From version 1.1 it
-      speaks English, Spanish, Portuguese, French, German, Japanese, Korean and Vietnamese. You can
-      choose another one for the game alone in the Settings of your device, under Little Planet ›
-      Language. If you do not see it there, first add a second language under General › Language
-      &amp; Region.</li>
+    <li><strong>The game asks me to download pictures.</strong> From version 1.2 the app brings the
+      pictures of the first two ages, and fetches those of the later ages while you play. If your
+      village gets there first, tap the download button with a network connection. After that the age
+      plays offline too.</li>
+    <li><strong>How do I stop sending play data?</strong> From version 1.2, tap "Send play data" on
+      the title screen to switch it off or on.</li>
+    <li><strong>Language.</strong> The game follows the language of your device. It speaks
+      English, Spanish, Portuguese, French, German, Japanese, Korean and Vietnamese, and from version
+      1.2 also Italian. You can choose another one for the game alone in the Settings of your
+      device, under Little Planet › Language. If you do not see it there, first add a second
+      language under General › Language &amp; Region.</li>
   </ul>
 
   <h2>Privacy</h2>

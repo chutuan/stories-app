@@ -6,13 +6,15 @@
   quảng cáo thưởng AdMob không cá nhân hoá (npa=1, xếp hạng G), không xin ATT, bảng đồng ý UMP ở
   EEA/UK/CH; bán qua App Store gói "Companion Pack" và từ bản 1.1 ba thú cưng "Star Pets"; thành
   tích Game Center nếu người chơi đã đăng nhập; ảnh hành tinh (từ 1.1) chỉ rời máy khi người chơi
-  bấm chia sẻ; không analytics (TelemetryDeck còn tắt), không crash report; save chỉ nằm trên máy.
+  bấm chia sẻ; từ bản 1.2 có Firebase Analytics (FirebaseAnalyticsCore, không IDFA, không IDFV, không
+  tín hiệu quảng cáo; ở EEA/UK/CH hỏi trước, nơi khác tắt được ở màn hình đầu; sự kiện ghi ở
+  docs/so-lieu.md của repo game), không crash report; save chỉ nằm trên máy.
   Thêm hay bớt SDK nào trong game thì sửa trang này trước khi phát hành bản đó.
   Không quảng cáo, không GA4, không quảng bá app Stories: route nằm trong $legalPage của layout.
 --}}
 @extends('public.layout')
 @section('title', 'Little Planet Privacy Policy')
-@section('description', 'What Little Planet, the cozy village builder for iPhone and iPad, does with data: no account, your villages stay on your device, optional non-personalised video ads.')
+@section('description', 'What Little Planet, the cozy village builder for iPhone and iPad, does with data: no account, your villages stay on your device, play statistics you can switch off, optional non-personalised video ads.')
 @section('content')
   <p class="crumbs">
     <a href="{{ route('public.little-planet') }}">Little Planet</a> ›
@@ -20,18 +22,22 @@
   </p>
 
   <h1>Little Planet Privacy Policy</h1>
-  <p class="updated">Last updated: 22 December 2026</p>
+  <p class="updated">Last updated: 26 December 2026</p>
 
   <p>This policy explains what <strong>Little Planet</strong>, the cozy village builder for iPhone
     and iPad, does with data. Little Planet is made by Tuan Chu Duc, who also publishes
     {{ config('app.site_name') }}. In short: there is no account with us, your villages stay on
-    your device, and we receive nothing about you. Data leaves the device only for Google, which
-    provides the optional video ads, and for Apple, when you buy something or use Game Center.</p>
+    your device, and we never learn who you are. Data leaves the device only for Google, which
+    counts for us how the game is played (from version 1.2, and only if you allow it or have not
+    switched it off) and provides the optional video ads, and for Apple, when you buy something or
+    use Game Center. From version 1.2 the game also fetches pictures from our website, and tells it
+    nothing about you.</p>
 
   <h2>No account, no sign-up</h2>
   <p>Little Planet does not ask you to register or log in and never asks for your name, email
-    address or phone number. We run no server for the game, we do not build a profile of you and
-    we do not sell data to anyone.</p>
+    address or phone number. We keep no data about you on a server of ours (what the game fetches
+    from our website is explained below), we do not build a profile of you and we do not sell data to
+    anyone.</p>
 
   <h2>What stays on your device</h2>
   <p>To remember your game, Little Planet stores the following only on your device. It is never
@@ -44,8 +50,10 @@
       reported to Game Center</li>
     <li>which purchases you own, so that the game knows without asking every time</li>
     <li>the last picture you took of your planet (from version 1.1); a new picture replaces it</li>
-    <li>your settings: music, sound and speed, how far the guide has taught you, and whether you
-      were already asked for a rating</li>
+    <li>your settings: music, sound and speed, how far the guide has taught you, whether you were
+      already asked for a rating, and whether play statistics may be sent</li>
+    <li>from version 1.2, a few counts for the play statistics below: how long the game was played
+      on this device, and how many buildings and ideas you have chosen</li>
   </ul>
   <p>The game also looks at the language and region set on your device, to choose its language and
     names that suit your villagers. That happens on the device too.</p>
@@ -53,6 +61,37 @@
     up your device with iCloud or a computer, your own backup may contain the game's files; we have
     no access to it. Purchases are recorded by Apple, so after reinstalling you can get them back
     with Restore Purchases in the game.</p>
+
+  <h2>Play statistics</h2>
+  <p>From version 1.2 the game can tell us how it is played, so that we can see where it is too hard,
+    unclear or slow and improve it. For this it uses Google Analytics for Firebase, a service of
+    Google that works for us. It sends:</p>
+  <ul>
+    <li><strong>What happens in the game</strong>: such as starting or leaving a village, which
+      building or idea was chosen or could not be paid for yet, which goal and age were reached,
+      whether the village ran out of food, which panels were opened, and whether a star, a short
+      game or a purchase was used.</li>
+    <li><strong>How long and how smoothly it runs</strong>: seconds of play and frames per
+      second.</li>
+    <li><strong>About the device</strong>: its model, the version of iOS and of the game, its
+      language, and the country or city Google works out from the IP address. Google Analytics does
+      not store the IP address.</li>
+    <li><strong>A random number</strong> that Firebase makes for this installation of the game, so
+      that it can count how many people come back. It is not your advertising identifier and says
+      nothing about who you are. After you uninstall the game it is no longer used.</li>
+  </ul>
+  <p>It never sends your name, the names of your villages, planets or villagers, anything you typed,
+    or your pictures. We do not use the statistics for advertising, and the advertising features of
+    Google Analytics are switched off. Google's ad library, described below, is part of the same
+    game: when it loads a video it can read this random number, and it tells the statistics that an
+    ad was shown. The ads stay non-personalised.</p>
+  <p>In the European Economic Area, the United Kingdom and Switzerland, and where the game cannot
+    tell the country, nothing is sent before you say yes: the game asks you once, and until then
+    everything stays on the device. Elsewhere the statistics are on from the start. You can change
+    your answer at any time with "Send play data" on the title screen. When you switch it off,
+    no more statistics are sent and the random number is thrown away. We base the statistics on your
+    consent where the game asks for it, and elsewhere on our interest in improving the game. Google
+    Analytics deletes the single events after 14 months at the latest; only totals remain.</p>
 
   <h2>Advertising</h2>
   <p>Now and then a star falls on the planet. You can watch a short video ad to make a wish with
@@ -110,17 +149,25 @@
     the game on the App Store. If you choose to save it to Photos, your device may ask for permission
     to add pictures. The game can never look at the photos you have.</p>
 
+  <h2>Pictures of later ages</h2>
+  <p>To keep the app small, version 1.2 and later bring only the pictures of the first two ages. Those
+    of the later ages, about 18 MB in all, are fetched from our website, tunastory.com, while you
+    play. The game asks for these files and sends nothing about you or your village. As with every
+    download, our web host and Cloudflare, which delivers our website, see the IP address of your
+    device; we do not connect it with your game or use it to recognise you. The files are kept on your
+    device, and without a network you can go on playing the ages you already have.</p>
+
   <h2>Ratings</h2>
   <p>When things are going well in your village, the game may ask Apple to show its rating window.
     What you answer goes to Apple; the game does not learn whether or how you rated it.</p>
 
   <h2>What the game does not use</h2>
-  <p>Little Planet has no statistics or analytics of its own, sends no crash reports, and does not
-    use the camera, microphone, contacts or location services. It has no chat. The only web link in
+  <p>Before version 1.2 Little Planet had no statistics at all. It sends no crash reports, and does
+    not use the camera, microphone, contacts or location services. It has no chat. The only web link in
     the game leads to this policy.</p>
 
   <h2>Who else receives data</h2>
-  <p>Only Google and Apple: Google for advertising as described above, under the
+  <p>Besides the download of pictures described above, only Google and Apple: Google for play statistics and advertising as described above, under the
     <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>, and
     Apple for purchases, Game Center and ratings, under the
     <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple Privacy Policy</a>. We
@@ -133,8 +180,9 @@
 
   <h2>Your choices</h2>
   <ul>
-    <li>Delete everything the game stores by uninstalling it; uninstalling also stops all ad
-      data.</li>
+    <li>Switch the play statistics off with "Send play data" on the title screen.</li>
+    <li>Delete everything the game stores by uninstalling it; uninstalling also stops all
+      statistics and ad data.</li>
     <li>The game never asks for tracking permission, so your advertising identifier is never
       available to it.</li>
     <li>Sign out of Game Center in the settings of your device to stop reporting achievements.</li>
