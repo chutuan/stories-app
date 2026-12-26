@@ -23,7 +23,9 @@ class AirfallPagesTest extends TestCase
 
         $this->get('/airfall/privacy')->assertOk()
             ->assertSee('AIRFALL Privacy Policy')
-            ->assertSee('the game collects no data at all', false)
+            ->assertSee('Play statistics (from version 1.1)', false)
+            ->assertSee('the STATS button in the camp', false)
+            ->assertDontSee('collects no data at all', false)
             ->assertSee(route('public.airfall'), false);
     }
 

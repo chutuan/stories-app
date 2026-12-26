@@ -29,6 +29,8 @@
     <li>Tap a tile next to the miner to dig it. Soil takes one hit, stone takes more.</li>
     <li>Every dig costs air. When the air bar is empty the run ends and the loot you carry is lost.</li>
     <li>Reach a station to <strong>cash out</strong>, or go deeper for a bigger multiplier.</li>
+    <li>Side tunnels hold a gift or a deal: more reward, for a price.</li>
+    <li>From your fourth run on, pick one of two mines before you go down. Each kind has its own rule.</li>
     <li>Between runs, spend coins in camp on upgrades and wear the relics you have found.</li>
   </ul>
 
@@ -42,6 +44,7 @@
   </ul>
 
   <h2>Privacy</h2>
-  <p>No account, no ads, and the game collects nothing. Read the
+  <p>No account and no ads. From version 1.1 the game sends play statistics, which you can switch off
+    with the STATS button on the camp screen. Read the
     <a href="{{ route('public.airfall.privacy') }}">AIRFALL Privacy Policy</a>.</p>
 @endsection
